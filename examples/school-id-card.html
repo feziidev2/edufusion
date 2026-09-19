@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EduFusion — Student ID Card</title>
+
+    <!-- Tailwind via CDN (zero build needed) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QRCode.js via jsDelivr -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs2/qrcode.min.js"></script>
+
+    <script>
+      // Brand theme for the CDN tailwind build
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              navy: "#0f172a",
+              primary: "#2563eb",
+              "primary-dark": "#1d4ed8",
+              accent: "#0ea5e0",
+              muted: "#64748b",
+            },
+            fontFamily: {
+              sans: [
+                'ui-sans', 'system-ui', '-apple-system', 'Segoe UI',
+                'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif',
+              ],
+              mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      @page { size: 1000px 640px; margin: 0; }
+      body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+      .card-shadow {
+        box-shadow: 0 20px 25px -5px rgb(15 23 42 / 0.10),
+                    0 10px 10px -5px rgb(15 23 42 / 0.04);
+      }
+      .print-only { display: none; }
+      @media print {
+        .no-print { display: none !important; }
+        .print-only { display: block !important; }
+        body { background: #fff; }
+      }
+      /* Decorative strip on the photo side */
+      .strip-bg {
+        background-image:
+          linear-gradient(120deg,
+            rgb(37 99 235 / 0.08) 20%, transparent 20% 40%,
+            rgb(14 165 230 / 0.08) 40% 60%, transparent 60% 80%,
+            rgb(37 99 235 / 0.06) 80%);
+        background-size: 22px 26px;
+      }
+    </style>
+  </head>
+
+  <body class="min-h-screen bg-slate-50 font-sans text-slate-800">
+    <!-- Page chrome (hidden on print) -->
+    <header class="no-print mx-auto mb-4 flex max-w-3xl items-center justify-between px-4 pt-6">
+      <div class="text-sm text-slate-500">🎓 EduFusion School Management &amp; LMS • Sample ID Card</div>
+      <button id="printBtn" onclick="window.print()"
+        class="rounded-xl bg-navy px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-900">
+        🖨 Save / Print ID Card
+      </button>
+    </header>
+
+    <!-- ID CARD -->
+    <main class="flex justify-center px-4 pb-12">
+      <div class="relative w-[1000px] max-w-full rounded-3xl bg-white card-shadow">
+        <!-- Top gradient band -->
+        <div class="relative h-24 rounded-t-3xl bg-gradient-to-r from-primary to-accent">
+          <div class="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-b from-white/70 to-transparent"></div>
+
+          <div class="absolute left-6 top-4 flex items-center gap-3">
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 text-xl font-black text-white shadow-inner">🎓</div>
+            <div class="text-white drop-shadow">
+              <p class="text-xl font-extrabold leading-tight">EduFusion School</p>
+              <p class="text-xs opacity-90">One Platform. Every Learner. A Brighter Tomorrow.</p>
+            </div>
+          </div>
+
+          <div class="absolute right-6 top-3 flex flex-col items-end">
+            <p class="text-xs text-white/70">Student ID Card</p>
+            <p id="issueDate" class="text-sm font-medium text-white"></p>
+          </div>
+        </div>
+
+        <div class="relative flex items-stretch">
+          <!-- Left: photo + school crest -->
+          <div class="w-52 shrink-0 rounded-r-2xl strip-bg flex flex-col items-center justify-center gap-3.5 px-5 py-10 text-center">
+            <!-- Student photo -->
+            <div class="relative h-36 w-36 overflow-hidden rounded-2xl border-4 border-white shadow">
+              <img id="photo" src="" alt="Student photo"
+                class="h-full w-full object-cover object-center" />
+              <div id="avatar"
+                class="absolute inset-0 flex h-full w-full items-center justify-center bg-slate-200 text-4xl font-black text-slate-500">
+              </div>
+            </div>
+            <!-- School crest -->
+            <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-navy text-2xl shadow">🏫</div>
+            <p class="text-[10px] font-medium uppercase tracking-widest text-slate-400">Verified Member</p>
+          </div>
+                    <!-- Center: student details -->
+          <div class="flex-1 px-8 py-8">
+            <div class="mb-6">
+              <h2 id="studentName" class="text-3xl font-extrabold text-navy"></h2>
+              <p id="studentId" class="text-sm font-bold text-primary"></p>
+            </div>
+
+                                                <div class="grid grid-cols-2 gap-x-8 gap-y-1 text-sm">
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Class / Grade</span>
+                <span class="font-semibold text-navy"><span id="fieldClass"></span></span>
+              </div>
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Section</span>
+                <span class="font-semibold text-navy"><span id="fieldSection"></span></span>
+              </div>
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Roll Number</span>
+                <span class="font-semibold text-navy"><span id="fieldRoll"></span></span>
+              </div>
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Nationality</span>
+                <span class="font-semibold text-navy"><span id="fieldNationality"></span></span>
+              </div>
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Date of Birth</span>
+                <span class="font-semibold text-navy"><span id="fieldDob"></span></span>
+              </div>
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Blood Group</span>
+                <span class="font-semibold text-navy"><span id="fieldBlood"></span></span>
+              </div>
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Guardian</span>
+                <span class="font-semibold text-navy"><span id="fieldGuardian"></span></span>
+              </div>
+              <div class="flex justify-between border-b border-slate-100/60 py-1.5">
+                <span class="text-slate-500">Valid Until</span>
+                <span class="font-semibold text-navy"><span id="fieldValid"></span></span>
+              </div>
+            </div>
+
+            <!-- Signature line + QR -->
+            <div class="mt-8 flex items-end justify-between gap-6">
+              <div class="flex-1">
+                <div class="mb-1 h-px w-full border-t-2 border-dashed border-slate-300"></div>
+                <p class="text-[10px] uppercase tracking-wider text-slate-400">Class Teacher / Guardian Signature</p>
+              </div>
+              <div class="text-right">
+                <p class="mb-1 text-xs font-medium text-slate-500">📍 School seal &amp; QR = tamper-proof</p>
+                <div id="qr" class="mx-auto inline-block rounded-xl border border-slate-200 bg-white p-2"></div>
+                <p class="mt-1 text-[10px] uppercase tracking-widest text-slate-400">Scan to verify</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- closes flex row -->
+
+        <!-- Footer bar -->
+        <div class="rounded-b-3xl border-t border-slate-100 bg-slate-50 px-8 py-3 text-[10px] text-slate-500">
+          <p>EduFusion School • 123 Learning Lane, Education City, EC 10101 • contact@edufusion.edu • +1 (555) 123-4567</p>
+          <p class="mt-0.5">This card is non-transferable. Report loss to administration immediately.</p>
+        </div>
+      </div>
+      <!-- closes card shell -->
+    </main>
+        <!-- Student data: edit this object to customize the card -->
+    <script>
+      /*
+       * 👉 Customize the student by changing the fields below.
+       *    `photoUrl` may be a real image URL; if left blank, an avatar
+       *    generated from the student's initials is shown instead.
+       *    `qrPayload` is what gets encoded in the QR code — keep it compact
+       *    for best scan reliability (under ~300 bytes).
+       */
+      const STUDENT = {
+        name: "Rohan Mehta",
+        id: "EF2026003",
+        className: "Grade 7",
+        section: "B",
+        roll: "07-B-42",
+        nationality: "Pakistani",
+        dob: "Feb 14, 2016",
+        blood: "O+ (Positive)",
+        guardian: "Mrs. Ayesha Mehta",
+        validUntil: "Sep 19, 2027",
+        photoUrl: "", // e.g. "/students/rohan.jpg"
+        qrPayload: JSON.stringify({
+          iss: "EduFusion",
+          id: "EF2026003",
+          name: "Rohan Mehta",
+          cls: "7",
+          sec: "B",
+          v: "2027-09-19",
+        }),
+      };
+
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val ?? "";
+      };
+      setText("studentName", STUDENT.name);
+      setText("studentId", "ID: " + STUDENT.id);
+      setText("fieldClass", STUDENT.className);
+      setText("fieldSection", STUDENT.section);
+      setText("fieldRoll", STUDENT.roll);
+      setText("fieldNationality", STUDENT.nationality);
+      setText("fieldDob", STUDENT.dob);
+      setText("fieldBlood", STUDENT.blood);
+      setText("fieldGuardian", STUDENT.guardian);
+      setText("fieldValid", STUDENT.validUntil);
+
+      const issued = new Date();
+      setText("issueDate", "Issued: " + issued.toLocaleDateString(undefined, {
+        year: "numeric", month: "short", day: "numeric",
+      }));
+
+      // Photo, or generated initials avatar
+      const photoEl = document.getElementById("photo");
+      const avatarEl = document.getElementById("avatar");
+      if (STUDENT.photoUrl) {
+        photoEl.src = STUDENT.photoUrl;
+        photoEl.classList.remove("hidden");
+        avatarEl.classList.add("hidden");
+      } else {
+        photoEl.classList.add("hidden");
+        avatarEl.textContent = STUDENT.name.split(" ").map((p) => p[0]).join("").toUpperCase().slice(0, 2);
+      }
+
+      // Generate the QR code into the #qr container
+      const qrEl = document.getElementById("qr");
+      qrEl.innerHTML = "";
+      /* global QRCode */
+      // eslint-disable-next-line no-undef
+      new QRCode(qrEl, {
+        text: STUDENT.qrPayload,
+        width: 112,
+        height: 112,
+        colorDark: "#0f172a",
+        colorLight: "#ffffff",
+        correctLevel: (QRCode && QRCode.CorrectLevel && QRCode.CorrectLevel.H) || 3,
+      });
+    </script>
+  </body>
+</html>
