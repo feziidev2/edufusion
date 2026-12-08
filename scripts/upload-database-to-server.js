@@ -1,7 +1,10 @@
 /**
  * Uploads the combined schema bundle to a remote MySQL server.
  *
- * Usage (Node 18+):
+ * Usage A - interactive (credentials asked in the terminal):
+ *   node scripts/upload-database-to-server.js
+ *
+ * Usage B - non-interactive (CI / scripts):
  *   DB_HOST=1.2.3.4 DB_PORT=3306 DB_USER=root DB_PASS=secret DB_NAME=schoollms \
  *     node scripts/upload-database-to-server.js
  *
@@ -12,26 +15,62 @@
  */
 const fs = require("fs");
 const path = require("path");
+const readline = require("readline");
 const mysql = require("mysql2/promise");
 
-const cfg = {
-  host: process.env.DB_HOST || "127.0.0.1",
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || "root",
-  password: process.env.DB_PASS ?? process.env.DB_PASSWORD ?? "",
-  database: process.env.DB_NAME || "schoollms",
-};
+const BUNDLE = path.join(__dirname, "..", "database", "schoollms-full-schema.sql");
 
-const bundle = path.join(__dirname, "..", "database", "schoollms-full-schema.sql");
+async function ask(question, { hidden = false } = {}) {
+  // Interactive TTY: hide the typed password. Non-TTY (piped input): plain read.
+  if (hidden && process.stdin.isTTY) {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    rl._writeToOutput = () => {};
+    process.stdout.write(question);
+    const answer = await new Promise((resolve) => rl.question("", resolve));
+    process.stdout.write("\n");
+    rl.close();
+    return answer;
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await rl.question(question);
+  rl.close();
+  return answer.trim();
+}
+
+async function resolveConfig() {
+  const env = {
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS ?? process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+  };
+
+  const missing = ["host", "port", "user", "password", "database"].filter((k) => !env[k]);
+  if (missing.length && !process.stdin.isTTY) {
+    throw new Error(
+      `Missing ${missing.join(", ")}. Provide them as env vars (DB_HOST, DB_PORT, DB_USER, DB_PASS, DB_NAME) or run this script from an interactive terminal.`
+    );
+  }
+
+  return {
+    host: env.host || (await ask("MySQL host (e.g. 103.x.x.x or 127.0.0.1): ")),
+    port: Number(env.port || (await ask("MySQL port [3306]: ")) || 3306),
+    user: env.user || (await ask("MySQL user [root]: ")) || "root",
+    password: env.password ?? (await ask("MySQL password: ", { hidden: true })),
+    database: env.database || (await ask("Database name [schoollms]: ")) || "schoollms",
+  };
+}
 
 (async () => {
-  if (!fs.existsSync(bundle)) {
-    console.error(`Bundle not found: ${bundle}`);
+  if (!fs.existsSync(BUNDLE)) {
+    console.error(`Bundle not found: ${BUNDLE}`);
     console.error("Run: node scripts/build-database-bundle.js");
     process.exit(1);
   }
 
-  const sql = fs.readFileSync(bundle, "utf8");
+  const sql = fs.readFileSync(BUNDLE, "utf8");
+  const cfg = await resolveConfig();
   const conn = await mysql.createConnection({
     ...cfg,
     multipleStatements: true,
@@ -46,19 +85,16 @@ const bundle = path.join(__dirname, "..", "database", "schoollms-full-schema.sql
   await conn.query(`USE \`${cfg.database}\``);
   console.log(`Database \`${cfg.database}\` ready`);
 
-  // Split on statement boundaries is unnecessary: multipleStatements handles it.
-  // The bundle wraps statements with FOREIGN_KEY_CHECKS=0 / =1 already.
+  // The bundle already wraps the load with FOREIGN_KEY_CHECKS = 0 / 1.
   await conn.query(sql);
   console.log("Schema bundle applied");
 
   const [tables] = await conn.query(
-    "SELECT TABLE_NAME AS t, TABLE_ROWS AS rows FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME",
+    "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME",
     [cfg.database]
   );
   console.log(`Tables in \`${cfg.database}\`: ${tables.length}`);
-
-  const empty = tables.filter((r) => !r.rows);
-  if (empty.length) console.log(`Tables with no rows yet: ${empty.length}`);
+  console.log(tables.map((t) => `  - ${t.name}`).join("\n"));
 
   await conn.end();
   console.log("Upload complete.");
