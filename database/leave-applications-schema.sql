@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS leave_applications (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  applicant_type ENUM('Student','Staff','Parent') NOT NULL,
+  applicant_name VARCHAR(160) NOT NULL,
+  applicant_ref VARCHAR(60) NULL,
+  campus VARCHAR(100) NOT NULL,
+  leave_type ENUM('Sick','Casual','Annual','Emergency','Other') NOT NULL,
+  day_part ENUM('Full Day','Half Day') NOT NULL DEFAULT 'Full Day',
+  from_date DATE NOT NULL,
+  to_date DATE NOT NULL,
+  reason VARCHAR(1000) NOT NULL,
+  status ENUM('Pending','Approved','Rejected','Cancelled') NOT NULL DEFAULT 'Pending',
+  decision_note VARCHAR(500) NULL,
+  decided_by VARCHAR(120) NULL,
+  decided_at DATETIME NULL,
+  created_by VARCHAR(120) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_leave_campus_status (campus,status,from_date),
+  KEY idx_leave_applicant (applicant_ref,from_date,to_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

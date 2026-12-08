@@ -1,0 +1,412 @@
+/*
+ * The student face of a course — a public page, so it stands on its own
+ * without the school console around it. Light, calm and built for reading
+ * and watching, with the green of the LMS studio as the only accent.
+ */
+
+.shell {
+  --ink: #101828;
+  --line: #e3e8f1;
+  --muted: #667085;
+  --wa: #128c4b;
+  --wa-soft: #e7f6ee;
+  display: grid;
+  gap: 14px;
+  min-height: 100vh;
+  padding: 16px;
+  background: #f3f7f5;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; }
+.brandIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--wa);
+  color: #fff;
+}
+.brand strong { display: block; font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.brand span { display: block; font-size: 11.5px; color: var(--muted); }
+
+/* ------------------------------------------------------------------ entry */
+
+.entryWrap {
+  display: grid;
+  place-items: center;
+  min-height: 80vh;
+}
+
+.entryCard {
+  display: grid;
+  gap: 11px;
+  width: min(460px, 100%);
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 26px 50px -34px rgba(16, 24, 40, 0.55);
+}
+
+.entryIcon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--wa-soft);
+  color: var(--wa);
+}
+
+.entryCard h1 { margin: 0; font-size: 21px; font-weight: 800; color: var(--ink); }
+.entryLead { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.entryNote { margin: 0; font-size: 11px; line-height: 1.5; color: var(--muted); }
+
+.entryCard label { display: grid; gap: 4px; }
+.entryCard label span {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.entryCard input {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  letter-spacing: 0.03em;
+}
+.entryCard input:focus { outline: none; border-color: var(--wa); box-shadow: 0 0 0 3px rgba(18, 140, 75, 0.12); }
+
+/* ------------------------------------------------------------------- hero */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0e3f31 0%, #14654a 58%, #1a7d59 100%);
+  color: #eaf6ef;
+  box-shadow: 0 24px 48px -30px rgba(10, 50, 38, 0.85);
+}
+
+.heroCopy { min-width: 0; }
+.eyebrow {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #9ec9b5;
+}
+.hero h1 { margin: 5px 0 0; font-size: 24px; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
+.heroLead { margin: 7px 0 0; font-size: 13px; line-height: 1.6; color: #c6e0d4; }
+
+.chips { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #e4f2ea;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.chipDone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #d9f7e6;
+  color: #0b5c31;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.progressCard {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  min-width: 148px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.11);
+  text-align: right;
+}
+.progressValue { font-size: 30px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.progressLabel { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #9ec9b5; }
+.progressTrack {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.progressTrack span { display: block; height: 100%; border-radius: 999px; background: #7ce0aa; }
+
+/* -------------------------------------------------------------- live card */
+
+.liveRow {
+  display: grid;
+  gap: 9px;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.liveCard {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.liveCard:hover { border-color: var(--wa); transform: translateY(-1px); }
+.liveIcon, .liveIconLive {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: #eef2f6;
+  color: #475467;
+}
+.liveIconLive { background: #fee4e2; color: #b42318; }
+.liveCopy { min-width: 0; flex: 1; }
+.liveCopy strong { display: block; font-size: 13px; font-weight: 800; color: var(--ink); }
+.liveCopy small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+
+.liveBadge {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #e6f6f4;
+  color: var(--primary-dark);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.liveMore {
+  justify-self: start;
+  padding: 8px 14px;
+  border: 1px dashed #c7d3e4;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.liveMore:hover { background: #eef4f8; border-color: var(--wa); }
+
+/* ---------------------------------------------------------------- columns */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.lessonPane, .viewerPane {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.lessonPane h2, .viewerPane h2 { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--ink); }
+
+.lessonList { list-style: none; margin: 11px 0 0; padding: 0; display: grid; gap: 7px; }
+
+.lessonCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.lessonCard:hover { border-color: var(--wa); background: #f7fbf9; }
+.lessonCardOpen { border-color: var(--wa); background: var(--wa-soft); }
+.lessonCardDone { border-left: 3px solid var(--wa); }
+
+.lessonNo {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid #d3dce8;
+  background: #f6f9fc;
+  color: #5b6675;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.lessonCardDone .lessonNo { border-color: #b6e3cb; background: #d9f7e6; color: #0b5c31; }
+
+.lessonInfo { min-width: 0; }
+.lessonInfo strong { display: block; font-size: 12.5px; font-weight: 750; color: var(--ink); overflow-wrap: anywhere; }
+.lessonInfo small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.doneTag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #d9f7e6;
+  color: #0b5c31;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.emptyLessons { padding: 14px; border: 1px dashed var(--line); border-radius: 11px; font-size: 12.5px; color: var(--muted); }
+
+/* ---------------------------------------------------------------- viewer */
+
+.viewerHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.viewerHead h2 { margin-top: 3px; overflow-wrap: anywhere; }
+
+.viewerBody {
+  margin-top: 12px;
+  padding: 15px;
+  border: 1px solid #eef1f6;
+  border-radius: 13px;
+  background: #fbfcfe;
+}
+
+.viewerActions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.placeholder { display: grid; justify-items: center; gap: 7px; padding: 44px 18px; text-align: center; }
+.placeholderIcon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  background: var(--wa-soft);
+  color: var(--wa);
+}
+.placeholder h2 { margin-top: 4px; }
+.placeholder p { margin: 0; max-width: 320px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+
+/* --------------------------------------------------------------- buttons */
+
+.primaryBtn, .ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.primaryBtn { border: 1px solid transparent; background: var(--wa); color: #fff; }
+.primaryBtn:hover { background: #0f7a41; }
+.primaryBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ghostBtn { border: 1px solid var(--line); background: #fff; color: #344054; text-decoration: none; }
+.ghostBtn:hover { border-color: #c6cedb; }
+
+/* ---------------------------------------------------------------- notices */
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.okNote {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #e7f6ee;
+  color: #0b5c31;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+/* ------------------------------------------------------------ responsive */
+
+@media (max-width: 900px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 620px) {
+  .shell { padding: 12px; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+  .progressCard { justify-items: start; text-align: left; }
+  .hero h1 { font-size: 20px; }
+}

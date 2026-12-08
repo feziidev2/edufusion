@@ -1,0 +1,56 @@
+.workspace, .learner { gap: 13px; }
+.policy { display: flex; align-items: center; gap: 9px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.policy > span { color: #2d6380; background: #e5f2f9; }
+.policy :is(b, p) { margin: 0; font-size: 12px; }
+.policy p, .note { color: #536976; }
+.note { margin: 7px 0 0; font-size: 12px; }
+.fields, .question { min-width: 0; margin: 0; border: 0; padding: 0; }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.workspace label, .learner label { min-width: 0; display: grid; gap: 4px; }
+.workspace label > span, .learner label > span { color: #254852; font-size: 12px; font-weight: 700; }
+.workspace :is(input:not([type="radio"]), select, textarea), .learner textarea {
+  min-width: 0; max-width: 100%; min-height: 36px; border: 1px solid #d6e5e7; border-radius: 8px; padding: 5px 8px;
+  background: #f8fbfc; color: #20444f; font-size: 13px;
+}
+.workspace :is(input, select, textarea):focus-visible, .learner :is(input, textarea):focus-visible { outline: 2px solid #277e72; outline-offset: 1px; }
+.workspace label input, .learner textarea { width: 100%; }
+.workspace .directorySearch { display: flex; }
+.workspace .directorySearch input[type="search"] { border: 0; padding-inline: 0; background: transparent; }
+.workspace textarea, .learner textarea { resize: vertical; }
+.subhead { margin: 14px 0 9px; display: flex; flex-wrap: wrap; gap: 7px; align-items: center; justify-content: space-between; }
+.subhead h3, .preview h3, .access h3 { margin: 0; font-size: 15px; font-weight: 760; color: #193b48; }
+.questions { display: grid; gap: 10px; }
+.question { padding: 9px; border: 1px solid #dbe8e9; border-radius: 9px; background: #fff; }
+.question legend { padding: 0 6px; color: #2a645d; font-weight: 740; font-size: 12px; }
+.questionTools { display: grid; gap: 7px; align-items: end; grid-template-columns: minmax(140px, 1fr) minmax(90px, .55fr) auto; margin-bottom: 7px; }
+.options { display: grid; gap: 7px; margin-top: 8px; }
+.options > div { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.options > button { justify-self: start; }
+.options input[type="radio"], .learner input[type="radio"] { accent-color: #176d63; }
+.options input[type="radio"] { width: 15px; height: 15px; }
+.endActions { margin-top: 12px; }
+.preview { margin-top: 12px; padding: 12px; border: 1px solid #d8e9e4; border-radius: 10px; background: #f3f9f7; scroll-margin: 15px; }
+.preview :is(p, small) { color: #4e6971; font-size: 12px; margin-block: 4px; }
+.preview ol { margin: 8px 0; padding-left: 23px; list-style: decimal; }
+.preview li { margin: 5px 0; overflow-wrap: anywhere; }
+.preview small { display: block; }
+.preview ul { padding-left: 19px; list-style: disc; }
+.preview input { max-width: 145px !important; }
+.access { margin-block: 12px; padding: 11px; border-radius: 9px; background: #edf6f3; }
+.access h3 { margin-bottom: 8px; }
+.access > div { align-items: end; }
+.linkResult { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
+.linkResult input { flex: 1 1 240px; }
+.learner { width: min(100%, 870px); margin: 0 auto; padding: 18px; }
+.timer { position: sticky; top: 0; z-index: 2; padding: 8px 10px; background: #fff; border: 1px solid #dbe8e9; border-radius: 9px; color: #245e61; font-weight: 760; }
+.learner .option { display: flex; align-items: center; gap: 7px; margin-block: 5px; width: fit-content; cursor: pointer; }
+.learner .option input { width: auto; }
+.learner .questions { margin-top: 10px; }
+.learner .questions p { overflow-wrap: anywhere; }
+@container (max-width: 620px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 430px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .questionTools { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) auto; }
+  .linkResult input { flex-basis: 100%; }
+}
+

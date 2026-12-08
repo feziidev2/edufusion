@@ -1,0 +1,127 @@
+.reconciliation {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #cfe6df;
+  border-radius: 10px;
+  background: #f1faf6;
+  color: #244d47;
+}
+
+.reconciliation[data-mismatch="true"] {
+  border-color: #edc6bc;
+  background: #fff7f4;
+  color: #813b30;
+}
+
+.reconciliation summary {
+  font-size: 0.83rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.reconciliation summary > span + span {
+  margin-left: 9px;
+}
+
+.comparisons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.comparison {
+  padding: 9px 10px;
+  border: 1px solid var(--voucher-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--voucher-ink);
+  font-size: 0.78rem;
+}
+
+.comparison > div,
+.comparison dl > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+
+.comparison dl {
+  display: grid;
+  gap: 3px;
+  margin: 5px 0 0;
+  color: var(--voucher-muted);
+}
+
+.comparison dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.page .table th:nth-child(2) {
+  width: 8%;
+}
+
+.page .table th:nth-child(3) {
+  width: 29%;
+}
+
+.invoice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 0.75rem;
+}
+
+.invoice + .invoice {
+  border-top: 1px solid var(--voucher-border);
+}
+
+.invoice > div {
+  min-width: 0;
+}
+
+.invoice > div:last-child {
+  text-align: right;
+}
+
+.childTable table {
+  min-width: 660px;
+}
+
+@container voucher-page (max-width: 830px) {
+  .table .invoices {
+    grid-column: 1 / -1;
+    border-block: 1px solid var(--voucher-border);
+    padding-block: 7px;
+  }
+
+  .familyCell {
+    grid-column: 1 / span 2;
+    grid-row: 1;
+    font-size: 0.91rem;
+  }
+
+  .childrenCell {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@container voucher-page (max-width: 550px) {
+  .comparisons {
+    grid-template-columns: 1fr;
+  }
+
+  .familyCell {
+    grid-column: 1;
+  }
+
+  .childrenCell {
+    grid-column: 2;
+  }
+}

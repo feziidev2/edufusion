@@ -1,0 +1,53 @@
+/* Add & Manage Diaries — the authoring side of the daily homework diary. */
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.form label { display: grid; gap: 4px; min-width: 0; }
+.form label > span { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+.form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 37px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.form textarea { min-height: 78px; resize: vertical; line-height: 1.55; }
+.form :is(input, select, textarea):focus { border-color: var(--sms); box-shadow: 0 0 0 3px rgba(43, 83, 201, 0.14); }
+.wide { grid-column: 1 / -1; }
+
+.readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.readout > div { padding: 9px 11px; border-radius: 11px; border: 1px solid var(--line); background: #f8fafc; }
+.readout small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.readout strong { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+
+.timeline { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.timeline li { padding: 8px 11px; border-left: 2px solid #d6dff5; border-radius: 0 9px 9px 0; background: #f8fafc; }
+.timeline strong { display: block; font-size: 12.5px; color: var(--ink); }
+.timeline small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.timeline p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+
+@container (max-width: 760px) {
+  .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 520px) {
+  .form { grid-template-columns: minmax(0, 1fr); }
+}

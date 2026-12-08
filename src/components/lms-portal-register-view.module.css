@@ -1,0 +1,212 @@
+/* Student portal register — Learning Management > Student Portal.
+   Built from the shared exam hero/metrics modules and the WhatsApp-style
+   buttons, so the screen matches the rest of the studio. */
+
+.page {
+  --ink: #263047;
+  --muted: #55677e;
+  --line: #dfe7f0;
+  min-height: calc(100vh - 170px);
+  align-content: start;
+  /* The student table has a floor of its own width, so the page must be
+     allowed to shrink below that and let the table scroll inside itself. */
+  min-width: 0;
+  /* The shared hero and metric panels size themselves by the width of the
+     column they sit in, so the page is the container they measure against. */
+  container-type: inline-size;
+}
+
+.page :is(h1, h2) { margin: 0; }
+
+.toast,
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.toast { border: 1px solid #a7e3c3; background: #eaf8f1; color: #0b5c31; }
+.notice { border: 1px solid #f3c3bd; background: #fef3f2; color: #b42318; }
+.toast > span,
+.notice > span { flex: 1; min-width: 0; }
+.toast button,
+.notice button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.toast button:hover,
+.notice button:hover { border-color: currentColor; }
+
+.panel {
+  min-width: 0;
+  padding: clamp(13px, 1.7cqw, 20px);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 5px 18px #2739500c;
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.panelTitle { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.panelTitle h2 { font-size: 16px; font-weight: 800; color: var(--ink); }
+.panelTitle p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+.step {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 8px;
+  background: #eef4f8;
+  color: #475467;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+}
+
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--muted);
+}
+.search input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  min-width: 140px;
+}
+
+/* ------------------------------------------------------------------ table */
+
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 11px; max-width: 100%; }
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(110px, 0.9fr) 74px minmax(120px, 1fr) minmax(150px, 1.2fr) minmax(210px, auto);
+  gap: 10px;
+  align-items: center;
+  min-width: 860px;
+  padding: 11px 13px;
+  border-bottom: 1px solid #f0f3f7;
+  font-size: 12.5px;
+}
+.row:last-child { border-bottom: 0; }
+.row.head {
+  background: #f7fafc;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.row:hover:not(.head) { background: #fafcfe; }
+
+.nameCell { display: grid; gap: 2px; min-width: 0; }
+.nameCell strong { font-size: 12.5px; font-weight: 750; color: var(--ink); overflow-wrap: anywhere; }
+.nameCell small { font-size: 11px; color: var(--muted); }
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eef2f6;
+  color: #475467;
+  font-size: 10px;
+  font-weight: 800;
+}
+.tagGreen { background: #e7f6ee; color: #0b5c31; }
+.tagAmber { background: #fef4e6; color: #b54708; }
+.tagSlate { background: #eef2f6; color: #475467; }
+.tagRed { background: #fef3f2; color: #b42318; }
+
+.pinCell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pinValue {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: #f4f6f9;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+}
+
+.actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+.empty {
+  margin: 0;
+  padding: 26px 18px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------- log */
+
+.logList { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.logRow {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.2fr) 130px minmax(130px, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f0f3f7;
+  font-size: 11.5px;
+}
+.logRow:last-child { border-bottom: 0; }
+.logRow span { min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
+.logRow strong { color: var(--ink); }
+
+.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px dashed var(--line);
+  border-radius: 11px;
+  background: #fbfcfd;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+@container (max-width: 760px) {
+  .row { grid-template-columns: minmax(140px, 1.2fr) minmax(100px, 1fr) minmax(190px, auto); }
+  .row > :nth-child(3),
+  .row > :nth-child(4) { display: none; }
+  .logRow { grid-template-columns: minmax(110px, 1fr) minmax(120px, 1fr); }
+  .logRow > :nth-child(3),
+  .logRow > :nth-child(4) { display: none; }
+}

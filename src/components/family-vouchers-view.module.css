@@ -1,0 +1,73 @@
+.page .packetTicket {
+  color: #203d50;
+  background: #e8f0fb;
+  border-color: #eaf4ff;
+  box-shadow: 4px 4px 0 #b9d8f580, 8px 8px 0 #b9d8f53b;
+}
+
+.page .registerTable th:nth-child(2) {
+  width: 13%;
+}
+
+.page .registerTable th:nth-child(3) {
+  width: 34%;
+}
+
+.bill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+}
+
+.bill + .bill {
+  border-top: 1px solid var(--voucher-border);
+}
+
+.bill > div {
+  min-width: 0;
+}
+
+.bill > div:last-child {
+  text-align: right;
+}
+
+.bill b {
+  font-size: 0.75rem;
+}
+
+.copyNote {
+  margin: 10px 0 0;
+  color: var(--voucher-muted);
+  font-size: 0.77rem;
+}
+
+@container voucher-page (width > 830px) {
+  .page .filters.filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container voucher-page (max-width: 830px) {
+  .registerTable .invoiceDetail {
+    grid-column: 1 / -1;
+    border-block: 1px solid var(--voucher-border);
+    padding: 8px 0;
+  }
+
+  .registerTable .familyCell {
+    color: var(--voucher-ink);
+    font-size: 0.94rem;
+  }
+}
+
+@container voucher-page (max-width: 550px) {
+  .registerTable .invoiceDetail {
+    grid-row: 3;
+  }
+
+  .registerTable .actionCell {
+    grid-row: 4;
+  }
+}

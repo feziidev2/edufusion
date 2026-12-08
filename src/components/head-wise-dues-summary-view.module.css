@@ -1,0 +1,52 @@
+.page .hero {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 34%);
+  border-color: #4b7166;
+  background: linear-gradient(116deg, #172d34 8%, #264840 62%, #49634a);
+  box-shadow: 0 10px 24px #223d3028;
+}
+
+.page .hero::before {
+  inset: -32% -12% -46% 48%;
+  transform: rotate(-16deg);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 24px, #f4e3aa32 25px 26px),
+    repeating-linear-gradient(90deg, transparent 0 83px, #c6ebd125 84px 85px);
+}
+
+.hero .startButton { color: #3b392c; background: #f6e2b4; }
+.hero .startButton:hover { background: #fff0ce; }
+
+.hero .snapshot {
+  border-color: #ffe8b45c;
+  background: linear-gradient(135deg, #587261, #35514b);
+  box-shadow: inset 0 1px #fff4d42b, 0 12px 26px #172f2f50;
+}
+
+.snapshot strong { font-size: clamp(27px, 3.35vw, 43px); }
+.snapshot em { color: #f8e6b4; font-size: .38em; font-style: normal; letter-spacing: 0; }
+.gold { color: #795b23; background: #fff1d5; }
+
+.outstanding {
+  display: grid;
+  gap: 5px;
+  color: #285d4d;
+  font-variant-numeric: tabular-nums;
+}
+
+.outstanding progress {
+  width: min(100%, 96px);
+  height: 5px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: #dcece6;
+}
+
+.outstanding progress::-webkit-progress-bar { background: #dcece6; }
+.outstanding progress::-webkit-progress-value { border-radius: 6px; background: #4c9079; }
+.outstanding progress::-moz-progress-bar { border-radius: 6px; background: #4c9079; }
+
+@media (max-width: 760px) {
+  .page .hero { grid-template-columns: minmax(0, 1fr); }
+}

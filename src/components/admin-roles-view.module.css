@@ -1,0 +1,441 @@
+/* Admin Roles Management: registry rows, editor panel and boundary banner. */
+
+.page { display: grid; gap: 16px; }
+
+.boundary {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid #d8e5f0;
+  background: linear-gradient(120deg, #f4f9ff, #eef6ff);
+  color: #475467;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.boundary svg { color: #2f6fb5; flex: 0 0 auto; margin-top: 1px; }
+.boundary b { color: #1d2939; display: block; }
+.boundary span { display: block; }
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.form { display: block; }
+
+/* ------------------------------------------------------------- registry */
+
+.list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+
+.row {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px 14px 12px 16px;
+  border: 1px solid #e4e7ec;
+  border-radius: 14px;
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+}
+
+/* Accent spine: grey by default, blue on the card being edited. */
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  border-radius: 14px 0 0 14px;
+  background: #e4e7ec;
+}
+
+.row:hover { border-color: #d0d5dd; box-shadow: 0 10px 22px -20px rgba(16, 24, 40, 0.6); }
+
+.rowOn { border-color: #2f6fb5; box-shadow: 0 0 0 3px rgba(47, 111, 181, 0.12); }
+.rowOn::before { background: #2f6fb5; }
+
+.rowTop { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+
+.roleBadge {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #234b7d, #2f6fb5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.rowInfo { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.rowInfo strong { display: block; font-size: 14.5px; font-weight: 800; color: #1d2939; letter-spacing: -0.01em; }
+.rowInfo small { display: block; margin-top: 2px; color: #667085; font-size: 11.5px; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tags .tag { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Read-only permission matrix on the role card. */
+
+.permMatrix { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+
+.permCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid #eef0f3;
+  background: #f9fafb;
+  color: #b6bdc9;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.permCell i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #d7dce4;
+}
+
+.permCellOn {
+  border-color: #dbe7f5;
+  background: #eef4fb;
+  color: #234b7d;
+}
+
+.permCellOn i { background: #2f6fb5; box-shadow: 0 0 0 3px rgba(47, 111, 181, 0.15); }
+
+.userLine { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.userChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid #e4e7ec;
+  background: #f9fafb;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #344054;
+}
+
+.userChip i {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #eef4fb;
+  color: #234b7d;
+  font-size: 9px;
+  font-weight: 800;
+  font-style: normal;
+}
+
+.userNone { font-size: 12px; color: #98a2b3; }
+
+.emptyState {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 20px 16px;
+  border: 1px dashed #d0d5dd;
+  border-radius: 14px;
+  color: #667085;
+}
+
+.emptyState svg { color: #98a2b3; flex: 0 0 auto; }
+.emptyState b { display: block; color: #344054; font-size: 13px; }
+.emptyState span { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; }
+
+.rowActions { display: flex; flex-wrap: wrap; gap: 7px; }
+.rowActions button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* --------------------------------------------------------------- editor */
+
+.field { display: grid; gap: 6px; font-size: 13px; color: #344054; margin-top: 12px; }
+.field > span { font-weight: 700; }
+.field small { color: #667085; font-size: 11.5px; }
+
+.input {
+  width: 100%;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font: inherit;
+  background: #fff;
+  color: #1d2939;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #2f6fb5;
+  box-shadow: 0 0 0 3px rgba(47, 111, 181, 0.14);
+}
+
+.input:disabled { background: #f9fafb; color: #98a2b3; }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e4e7ec;
+  background: #f9fafb;
+  font-size: 12.5px;
+  color: #475467;
+  cursor: pointer;
+}
+
+.check input { margin-top: 2px; accent-color: #2f6fb5; }
+.check b { display: block; color: #1d2939; font-size: 12.5px; }
+.check small { display: block; margin-top: 2px; color: #667085; line-height: 1.45; }
+
+.users { display: grid; gap: 6px; max-height: 210px; overflow-y: auto; padding-right: 2px; }
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+  background: #f9fafb;
+  cursor: pointer;
+}
+
+.user input { accent-color: #2f6fb5; }
+.user span { flex: 1 1 auto; min-width: 0; }
+.user b { display: block; font-size: 12.5px; color: #1d2939; }
+.user small { display: block; color: #667085; font-size: 11px; }
+
+/* Switch-style permission toggles in the editor. */
+
+.permGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+
+.permSwitch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.2s ease;
+}
+
+.permSwitch:hover:not(:disabled) { border-color: #c6d4e6; background: #f8fafd; }
+.permSwitch:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.permSwitch:focus-visible {
+  outline: 2px solid #2f6fb5;
+  outline-offset: 2px;
+}
+
+.permSwitchOn {
+  border-color: #9dbde3;
+  background: #f2f7fd;
+  box-shadow: 0 0 0 3px rgba(47, 111, 181, 0.08);
+}
+
+.permSwitchTrack {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #d7dce4;
+  transition: background 0.18s ease;
+}
+
+.permSwitchTrack i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.35);
+  transition: left 0.18s ease;
+}
+
+.permSwitchOn .permSwitchTrack { background: #2f6fb5; }
+.permSwitchOn .permSwitchTrack i { left: 15px; }
+
+.permSwitchText { min-width: 0; }
+.permSwitchText b { display: block; font-size: 12.5px; font-weight: 800; color: #1d2939; }
+.permSwitchText small { display: block; color: #98a2b3; font-size: 10.5px; line-height: 1.3; }
+
+.footRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed #e4e7ec;
+}
+
+.exportRow { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+
+.hint { margin: 0; color: #667085; font-size: 12.5px; line-height: 1.5; }
+
+/* Live grant summary above the save action. */
+
+.summary {
+  margin-top: 14px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid #dbe7f5;
+  background: linear-gradient(120deg, #f2f7fd, #eef4fb);
+}
+
+.summaryTitle {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #234b7d;
+}
+
+.summaryItems { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+
+.summaryItems span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d2939;
+}
+
+.summaryItems svg { color: #2f6fb5; }
+
+/* ------------------------------------------------------- primary action */
+
+/*
+ * The editor's save action is the panel's headline control: a pill with its
+ * own gradient, glow, icon disc and a light sweep on hover. Same handler, same
+ * disabled rules, same form submission.
+ */
+
+.saveBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 18px 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981 0%, #0f9a6b 42%, #0a6b4d 100%);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow:
+    0 14px 28px -16px rgba(6, 120, 86, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: transform 0.18s ease, box-shadow 0.24s ease, filter 0.2s ease;
+}
+
+.saveBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 20px 34px -16px rgba(6, 120, 86, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.saveBtn:active:not(:disabled) { transform: translateY(0) scale(0.985); }
+
+.saveBtn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.45) opacity(0.62);
+  box-shadow: 0 8px 18px -16px rgba(6, 120, 86, 0.9);
+}
+
+.saveBtn:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+.saveIcon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.saveBtn:hover:not(:disabled) .saveIcon { transform: scale(1.08) rotate(-8deg); }
+
+.saveLabel { position: relative; z-index: 1; }
+
+.saveSweep {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -45%;
+  width: 38%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  transform: skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.saveBtn:hover:not(:disabled) .saveSweep { animation: saveSweep 0.95s ease; }
+
+@keyframes saveSweep {
+  0% { left: -45%; opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { left: 130%; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saveBtn,
+  .saveIcon { transition: none; }
+
+  .saveBtn:hover:not(:disabled) .saveSweep { animation: none; }
+}
+
+@media (max-width: 1040px) {
+  .split { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .permGrid { grid-template-columns: 1fr; }
+  .permMatrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

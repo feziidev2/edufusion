@@ -1,0 +1,196 @@
+.page .hero {
+  background: linear-gradient(109deg, #19323d 7%, #235354 67%, #486450);
+}
+
+.page .heroArt {
+  background: radial-gradient(ellipse at 58% 72%, #d7e8ac37, transparent 67%),
+    repeating-linear-gradient(0deg, #d2ebc51c 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, #d2ebc51c 0 1px, transparent 1px 20px);
+}
+
+.page .artTrack {
+  rotate: 6deg;
+}
+
+.page .artTrack i:nth-child(1) { height: 66px; }
+.page .artTrack i:nth-child(2) { height: 52px; }
+.page .artTrack i:nth-child(3) { height: 37px; }
+.page .artTrack i:nth-child(4) { height: 24px; background: #d9ebac8c; }
+
+.page .heroArt > span {
+  background: #e0edb3;
+  color: #43522e;
+}
+
+.metric strong {
+  font-size: clamp(17px, 2.1cqi, 23px);
+  overflow-wrap: anywhere;
+}
+
+.fields .wide {
+  grid-column: 1 / -1;
+}
+
+.basis {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.basis legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: #385666;
+  font-size: 12px;
+  font-weight: 680;
+}
+
+.basis > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  min-height: 39px;
+  padding: 3px;
+  border: 1px solid #cbdde1;
+  border-radius: 7px;
+  background: #eef5f5;
+}
+
+.basis button {
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #3b5666;
+  font-size: 11px;
+  font-weight: 690;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.basis button[aria-pressed="true"] {
+  background: #fff;
+  border-color: #c9e2df;
+  color: #0c675c;
+}
+
+.students {
+  display: grid;
+  gap: 8px;
+}
+
+.rosterSearch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #4b6773;
+  padding: 0 8px;
+  border: 1px solid #cbdde1;
+  border-radius: 7px;
+  background: white;
+}
+
+.rosterSearch svg {
+  flex: none;
+}
+
+.rosterSearch input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.rosterSearch:focus-within {
+  outline: 2px solid #098375;
+  outline-offset: 2px;
+}
+
+.rosterSearch input:focus-visible {
+  outline: none;
+}
+
+.rosterHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.classGroup {
+  min-width: 0;
+  padding: 6px 7px;
+  border: 1px solid #dce9e9;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.classHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  margin-bottom: 3px;
+}
+
+.classHeading h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.classHeading small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.selectClass {
+  min-height: 27px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.selectClass:hover {
+  background: #e8f5ee;
+}
+
+.credits {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.saving {
+  white-space: normal;
+  text-align: center;
+}
+
+@container increment (max-width: 565px) {
+  .page .saving { max-width: 40%; }
+}
+
+@container increment (max-width: 340px) {
+  .basis { grid-column: 1 / -1; }
+}

@@ -1,0 +1,201 @@
+.page .hero {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 30%);
+  border-color: #2e6669;
+  background: linear-gradient(115deg, #132838 10%, #193f4a 60%, #286764);
+  box-shadow: 0 9px 24px #19464a25;
+}
+
+.page .hero::before {
+  background: repeating-radial-gradient(circle, #bdedd432 0 1px, transparent 2px 21px);
+}
+
+.activeCard {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+  padding: 15px 17px;
+  border: 1px solid #c8f6de62;
+  border-radius: 15px;
+  color: #ebfff7;
+  background: linear-gradient(145deg, #3a6f70, #2b555c);
+  box-shadow: inset 0 1px #e1fbf332, 0 10px 24px #112f3c48;
+}
+
+.activeIcon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  margin-bottom: 3px;
+  border: 1px solid #d2f7e44a;
+  border-radius: 10px;
+  color: #d3ffea;
+  background: #d4ffeb20;
+}
+
+.activeCard > span:not(.activeIcon) { color: #d6f2e9; font-size: 12px; font-weight: 700; }
+.activeCard strong { font-size: clamp(21px, 2.4vw, 30px); line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.activeCard small { color: #d6f2e9; font-size: 12px; line-height: 1.4; }
+
+.page h2[id] { scroll-margin-top: 75px; }
+
+.versionActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.deleteDialog {
+  position: fixed;
+  inset: 0;
+  width: min(440px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.deleteDialog::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.deleteDialog > :global(.form-modal) {
+  display: block;
+  width: 100%;
+  max-height: inherit;
+  overflow-y: auto;
+}
+
+.deleteDialog :is(:global(.xml-modal-head), :global(.form-modal-body), :global(.xml-modal-foot)) {
+  padding-inline: clamp(16px, 5vw, 28px);
+}
+
+.deleteDialog :global(.xml-modal-foot) {
+  flex-wrap: wrap;
+}
+
+.deleteDialog textarea {
+  resize: vertical;
+}
+
+.configGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.settingGroup {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px 13px;
+  border: 1px solid #dce9e7;
+  border-radius: 10px;
+  background: #f8fbfb;
+}
+
+.settingGroup legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 5px;
+  color: #28575d;
+  font-size: 13px;
+  font-weight: 720;
+}
+
+.settingGroup legend svg { flex: 0 0 auto; }
+.wideGroup { grid-column: 1 / -1; }
+.page .groupFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.page .outputFields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.page .sampleFields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.page :where(.groupFields, .outputFields, .sampleFields) label { align-content: start; }
+
+.groupFields textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 9px;
+  resize: vertical;
+  border: 1px solid #cfdde6;
+  border-radius: 8px;
+  color: #223e50;
+  background: #fff;
+  font: 12px/1.55 ui-monospace, Consolas, monospace;
+}
+
+.groupFields textarea:focus-visible { outline: 2px solid #407b83; outline-offset: 2px; }
+
+.policyNote {
+  display: flex;
+  align-self: end;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 9px;
+  border-radius: 8px;
+  color: #295952;
+  background: #e9f6f0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.policyNote svg { flex: 0 0 auto; }
+
+.sampleResults {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sampleResults > div {
+  grid-column: span 2;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #dce9e7;
+  border-radius: 10px;
+  color: #263f51;
+  background: #f6fafb;
+}
+
+.sampleResults dt { margin-bottom: 3px; font-size: 12px; font-weight: 650; }
+.sampleResults dd { margin: 0; font-size: 15px; font-weight: 730; overflow-wrap: anywhere; }
+
+.sampleResults .netPay {
+  grid-row: span 2;
+  grid-column: span 1;
+  display: grid;
+  align-content: center;
+  border-color: #31696a;
+  color: #ecfff7;
+  background: linear-gradient(135deg, #214854, #306963);
+}
+
+.sampleResults .netPay dd { font-size: clamp(19px, 2vw, 28px); letter-spacing: -.03em; }
+.sampleResults > div:nth-last-child(-n + 2) { grid-column: span 3; }
+
+@media (max-width: 1050px) {
+  .page .groupFields { grid-template-columns: minmax(0, 1fr); }
+  .wideGroup .groupFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .page .hero, .configGrid { grid-template-columns: minmax(0, 1fr); }
+  .page .sampleFields, .page .outputFields, .sampleResults { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sampleResults > div:nth-child(n + 2) { grid-column: auto; }
+  .sampleResults .netPay { grid-row: auto; grid-column: 1 / -1; }
+  .sampleResults > div:last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 400px) {
+  .page .groupFields, .page .outputFields, .page .sampleFields { grid-template-columns: minmax(0, 1fr); }
+}

@@ -17,6 +17,12 @@
 /.next/
 /.next-test/
 /out/
+/storage/staff-documents/
+/storage/student-card-designs/
+/storage/behavior-evidence/
+/storage/lms-assets/
+/storage/db-backups/
+/storage/live-recordings/
 
 # production
 /build
@@ -36,6 +42,7 @@ test-*.log
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -43,3 +50,14 @@ test-*.log
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local scratch / QA artifacts
+/tmp/
+/.next-cert-qa/
+/.playwright-mcp/
+/.qa-ping.txt
+/ck.txt
+/opencode.json
+/*-redesign.png
+/admit-cards-1200.png
+/login-smoke.png

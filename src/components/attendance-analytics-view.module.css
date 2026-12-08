@@ -1,0 +1,220 @@
+/* Attendance & Analytics — local layout for calendar, flags, tables and forms. */
+
+.page { display: grid; gap: 16px; }
+
+/* -------------------------------------------------- hero percentage ring */
+
+.ringWrap { display: grid; justify-items: center; gap: 8px; min-width: 148px; }
+.ring { position: relative; width: 132px; height: 132px; }
+.ring svg { transform: rotate(-90deg); }
+.ringTrack { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 11; }
+.ringValue { fill: none; stroke: #a7f3d0; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset 0.8s ease; }
+.ringCenter {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: #fff;
+}
+.ringCenter b { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.ringCenter span { margin-top: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
+.ringCaption { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); text-align: center; }
+
+.filterGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.filterGrid .span2 { grid-column: 1 / -1; }
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > span { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted, #667085); }
+.field select,
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #e4e9f0);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink, #101828);
+  font: inherit;
+  font-size: 13px;
+}
+.field textarea { resize: vertical; line-height: 1.5; }
+.field select:focus,
+.field input:focus,
+.field textarea:focus { outline: 2px solid #0f7a5c33; border-color: #0f7a5c; }
+.field input[readonly] { background: #f9fafb; color: var(--muted, #667085); }
+
+.rowActions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rowActions button { display: inline-flex; align-items: center; gap: 5px; }
+
+.docNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px dashed #fedf89;
+  background: #fffaeb;
+  color: #b54708;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.docNote svg { flex: 0 0 auto; margin-top: 1px; }
+
+/* --------------------------------------------------- policy card (numbered) */
+
+.policy {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.policy li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 13px;
+  border: 1px solid var(--line, #e4e9f0);
+  border-radius: 12px;
+  background: #fcfcfd;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted, #667085);
+}
+.policy li b {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ecfdf3;
+  color: #067647;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.tableWrap { margin-top: 12px; overflow-x: auto; border: 1px solid var(--line, #e4e9f0); border-radius: 12px; }
+.table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.table th, .table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+.table th { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted, #667085); background: #f9fafb; white-space: nowrap; }
+.table td b { display: block; font-weight: 800; color: var(--ink, #101828); }
+.table td small { display: block; margin-top: 2px; color: #98a2b3; font-size: 11px; line-height: 1.45; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table .red b, .table .red small, .table b.red { color: #b42318; }
+.table tr.periodRow td:first-child { border-left: 3px solid transparent; }
+.table tr.periodPresent td:first-child { border-left-color: #12b76a; }
+.table tr.periodAbsent td:first-child { border-left-color: #f04438; }
+.table tr.periodLate td:first-child { border-left-color: #f79009; }
+.table tr.periodLeave td:first-child { border-left-color: #8b6be8; }
+
+/* ------------------------------------------------------- charts */
+
+.chartCard {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--line, #e4e9f0);
+  border-radius: 14px;
+  background: #fcfcfd;
+}
+.chartHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.chartHead b { font-size: 13px; font-weight: 800; color: var(--ink, #101828); }
+.chartHead span { font-size: 11.5px; color: #98a2b3; }
+
+.chartTip {
+  display: grid;
+  gap: 4px;
+  padding: 9px 11px;
+  border: 1px solid var(--line, #e4e9f0);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 20px -10px rgba(16, 24, 40, 0.25);
+  font-size: 12px;
+  color: var(--ink, #101828);
+}
+.chartTip b { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted, #667085); }
+.chartTip span { display: inline-flex; align-items: center; gap: 6px; }
+.chartTip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+/* ------------------------------------------------------- calendar grid */
+
+/* Each day cell is a soft status wash so a whole month reads at a glance. */
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.dow { text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted, #667085); padding: 4px 0; }
+.day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 1px solid #eef0f3;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.day:hover { border-color: #c6cedb; transform: translateY(-1px); }
+.day.blank { border: 0; background: transparent; cursor: default; }
+.day.blank:hover { transform: none; }
+.day.selected { border-color: #0f7a5c; box-shadow: 0 0 0 2px #0f7a5c33; }
+.day b { font-size: 13px; color: var(--ink, #101828); }
+.day small { font-size: 11px; font-weight: 800; color: var(--muted, #667085); }
+
+.dayPresent { background: #f0fdf4; border-color: #d3f8df; }
+.dayPresent b { color: #054f31; }
+.dayAbsent { background: #fef3f2; border-color: #fee4e2; }
+.dayAbsent b { color: #7a271a; }
+.dayLate { background: #fffaeb; border-color: #fef0c7; }
+.dayLate b { color: #7a2e0e; }
+.dayLeave { background: #f4f3ff; border-color: #ebe9fe; }
+.dayHalfday { background: #fff4ed; border-color: #ffe6d5; }
+.dayFieldduty { background: #f0f9ff; border-color: #d6eefd; }
+.dayUnmarked { background: #f9fafb; }
+.dayHoliday { background: #eef4ff; border-color: #e0eaff; }
+
+.flag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.flagPresent { background: #067647; color: #fff; }
+.flagAbsent { background: #b42318; color: #fff; }
+.flagLate { background: #b54708; color: #fff; }
+.flagLeave { background: #5925dc; color: #fff; }
+.flagHalfday { background: #dc6803; color: #fff; }
+.flagFieldduty { background: #026aa2; color: #fff; }
+.flagUnmarked { background: #eaecf0; color: #475467; }
+.flagHoliday { background: #3538cd; color: #fff; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.hint { margin-top: 8px; font-size: 12px; color: #98a2b3; }
+
+.monthNav { display: inline-flex; gap: 6px; align-items: center; }
+.monthNav button { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ------------------------------------------------------- metric detail bar */
+
+.metricDetail { font-size: 11px; color: #98a2b3; margin-top: 2px; }
+
+@media (max-width: 900px) {
+  .policy { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .filterGrid { grid-template-columns: minmax(0, 1fr); }
+  .day { min-height: 44px; }
+}

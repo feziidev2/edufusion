@@ -1,0 +1,356 @@
+/*
+ * Learning Management System.
+ * Builds on the marksheet delivery console language (ink hero, numbered panels,
+ * honest meters) with course-specific pieces: module list, learner roster and
+ * progress tracks.
+ */
+
+.page {
+  --ink: #101828;
+  --line: #e3e8f1;
+  --muted: #667085;
+  /* Console palette borrowed from the marksheet-delivery components. */
+  --wa: #128c4b;
+  --wa-soft: #e7f6ee;
+  --wa-bubble: #d9fdd3;
+  --wa-chat: #ece5dd;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* ------------------------------------------------------------ course card */
+
+.courseCard {
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 14px 15px 13px;
+  cursor: pointer;
+  display: grid;
+  gap: 9px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.courseCard:hover { transform: translateY(-1px); border-color: #9edfbc; box-shadow: 0 14px 28px -24px rgba(16, 24, 40, 0.75); }
+.courseCardOn { border-color: var(--wa, #08734f); background: #f0f8f4; }
+
+.courseTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.courseTitle { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.015em; color: var(--ink); }
+.courseCode { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); }
+.courseMeta { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+
+.progressTrack { height: 7px; border-radius: 999px; background: #eef1f6; overflow: hidden; }
+.progressFill { display: block; height: 100%; background: var(--wa, #08734f); }
+.progressFillIdle { background: #c8d0dd; }
+
+.courseFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- lessons */
+
+.lessonList { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 340px; }
+
+.lessonRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 11px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f2f4f7;
+  background: #fff;
+}
+
+.lessonRow:last-child { border-bottom: 0; }
+.lessonRow:hover { background: #fafbfc; }
+
+.lessonNo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid #d3dce8;
+  background: #f6f9fc;
+  color: #5b6675;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lessonBody { min-width: 0; flex: 1; }
+.lessonBody strong { display: block; font-size: 12.5px; font-weight: 750; color: var(--ink); }
+.lessonBody small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+
+.lessonTitle {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+}
+.lessonTitle:hover { color: var(--wa, #128c4b); text-decoration: underline; text-underline-offset: 2px; }
+.lessonTitle:focus-visible { outline: 2px solid var(--wa, #128c4b); outline-offset: 2px; border-radius: 4px; }
+.lessonPreview {
+  display: block; margin-top: 3px; font-size: 11.5px; font-style: normal; line-height: 1.45;
+  color: #475467; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lessonEnd { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+
+/* ---------------------------------------------------------------- learners */
+
+.learnerList { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 340px; }
+
+/*
+ * The roster used a three column grid with four children, so the action block
+ * was auto-placed into the 32px avatar column and its buttons pushed straight
+ * out of the panel. Named grid areas keep every block in a slot of its own.
+ */
+.learnerRow {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) minmax(104px, 160px);
+  grid-template-areas:
+    "ava  name  meter"
+    "act  act   act";
+  align-items: center;
+  gap: 9px 11px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f2f4f7;
+  background: #fff;
+}
+
+.learnerRow:last-child { border-bottom: 0; }
+.learnerRow:hover { background: #fafbfc; }
+.learnerRowComplete { background: #f2faf6; }
+
+.learnerRow > :first-child { grid-area: ava; }
+
+.learnerName { grid-area: name; min-width: 0; }
+.learnerName strong { display: block; font-size: 12.5px; font-weight: 750; color: var(--ink); }
+.learnerName small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+
+.learnerMeter { grid-area: meter; display: grid; gap: 4px; min-width: 0; }
+.learnerMeter span { font-size: 10.5px; font-weight: 750; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+.learnerActions { grid-area: act; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start; min-width: 0; }
+.learnerActions select { flex: 1 1 132px; min-width: 0; max-width: 190px; }
+.learnerActions button { white-space: nowrap; }
+
+/* ----------------------------------------------------------------- forms */
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfcfe;
+}
+
+.form label { display: grid; gap: 4px; min-width: 0; }
+.form label > span { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.form textarea { min-height: 60px; resize: vertical; line-height: 1.5; }
+.form :is(input, select, textarea):focus { border-color: var(--wa, #08734f); box-shadow: 0 0 0 3px rgba(8, 115, 79, 0.12); }
+.formWide { grid-column: 1 / -1; }
+.formActions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ------------------------------------------- type aware lesson content fields */
+
+.fieldLabel { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.fieldError { display: block; margin-top: 5px; font-size: 11.5px; font-weight: 700; color: #b42318; }
+
+.linkBox { margin-top: 8px; }
+
+.dropZone {
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 13px 14px; border: 1px dashed #cbd5e1;
+  border-radius: 8px; background: #f8faf9; color: var(--muted); cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.dropZone:hover { border-color: var(--wa, #08734f); background: #f2f9f5; }
+.dropZone > span { display: grid; gap: 2px; min-width: 0; }
+.dropZone strong { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.dropZone small { font-size: 11px; color: var(--muted); }
+.dropZone input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.dropZoneActive { border-color: var(--wa, #08734f); background: #eaf6f0; }
+.dropZoneActive strong { color: var(--wa, #08734f); }
+
+.dropProgress {
+  position: absolute; left: 13px; right: 13px; bottom: 7px; display: block; height: 4px;
+  border-radius: 999px; background: #dbe7e0; overflow: hidden;
+}
+.dropProgress > i { display: block; height: 100%; border-radius: 999px; background: var(--wa, #08734f); transition: width 0.2s ease; }
+
+.dropCancel {
+  position: relative; z-index: 1; margin-left: auto; padding: 4px 9px; border: 1px solid #d6e6de;
+  border-radius: 6px; background: #fff; color: #475467; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.dropCancel:hover { color: #b42318; border-color: #f3c3bd; }
+
+.videoPreview {
+  display: block; width: 100%; max-height: 260px; margin-top: 8px; border: 1px solid var(--line);
+  border-radius: 8px; background: #0d1512; object-fit: contain;
+}
+
+.assetChip {
+  display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid #d6e6de;
+  border-radius: 8px; background: #f2f9f5; color: var(--wa, #08734f);
+}
+.assetChip > span { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.assetChip strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--ink); }
+.assetChip small { font-size: 11px; color: var(--muted); }
+.assetChip button {
+  display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #d6e6de;
+  border-radius: 6px; background: #fff; color: var(--muted); cursor: pointer;
+}
+.assetChip button:hover { color: #b42318; border-color: #f3c3bd; }
+
+/* ------------------------------------------------------- document (rich text) editor */
+
+.editor { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.editorToolbar {
+  display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 6px 7px;
+  border-bottom: 1px solid var(--line); background: #f8faf9;
+}
+.editorBtn {
+  display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid transparent;
+  border-radius: 6px; background: transparent; color: #475467; cursor: pointer;
+}
+.editorBtn:hover { border-color: #d6e6de; background: #fff; color: var(--wa, #08734f); }
+.editorDivider { width: 1px; height: 18px; margin: 0 3px; background: var(--line); }
+.editorHint { margin-left: 4px; font-size: 10.5px; color: var(--muted); }
+.editorArea {
+  min-height: 190px; padding: 14px 16px; font-size: 13.5px; line-height: 1.7; color: var(--ink);
+  outline: none; word-break: break-word;
+}
+.editorArea:focus { box-shadow: inset 0 0 0 2px rgba(8, 115, 79, 0.1); }
+.editorArea:empty::before {
+  content: attr(data-placeholder); color: #98a2b3; pointer-events: none;
+}
+.editorArea h3 { margin: 0 0 8px; font-size: 16px; font-weight: 800; color: var(--ink); }
+.editorArea p { margin: 0 0 8px; }
+.editorArea ul, .editorArea ol { margin: 0 0 8px; padding-left: 22px; }
+.editorArea b, .editorArea strong { font-weight: 800; }
+
+/* --------------------------------------------------------------- activity */
+
+.activity { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.activity li { padding: 8px 11px; border-left: 2px solid #cfe6da; background: #f7fbf9; border-radius: 0 6px 6px 0; }
+.activity strong { display: block; font-size: 12.5px; color: var(--ink); }
+.activity small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stepsCard { padding: 12px 13px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.stepsCard h3 { margin: 0 0 4px; font-size: 13px; font-weight: 800; color: var(--ink); }
+.stepsCard p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+/* ------------------------------------------------ workspace responsiveness */
+/*
+ * The workspace split sizes itself from the width it actually has instead of
+ * a fixed pair, so the lessons and learners columns stack rather than being
+ * squeezed on a narrow screen.
+ */
+.lmsSplit.lmsSplit {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+}
+
+/*
+ * Each column becomes a query container of its own, so the content inside can
+ * react to the column width and not to the page width. A wide page with a
+ * narrow column is the case the old viewport based rules missed.
+ */
+.lmsSplit.lmsSplit > * {
+  container-type: inline-size;
+  container-name: lmscol;
+  min-width: 0;
+}
+
+.lmsControls { max-width: 100%; }
+.lmsControls > * { min-width: 0; }
+.lmsControls :is(input, select) { max-width: 100%; }
+
+@container (max-width: 760px) {
+  .form { grid-template-columns: minmax(0, 1fr); }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------- student access */
+
+.accessPanel {
+  display: grid;
+  gap: 11px;
+  padding: 15px 16px;
+  border: 1px solid #cfe3d8;
+  border-radius: 14px;
+  background: #f5fbf8;
+}
+
+.accessHead { display: flex; align-items: flex-start; gap: 11px; }
+.accessIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  background: #dff3e8;
+  color: var(--wa, #128c4b);
+}
+.accessHead h3 { margin: 0; font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.accessHead p { margin: 3px 0 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+.accessRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.accessCode {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px dashed #9fcdb8;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.accessHint { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+
+/*
+ * The roster lives in the right hand column, which is narrower than the page.
+ * The row therefore stacks against the column width: identity on top, the
+ * progress meter below it and the actions on their own full width line.
+ */
+@container lmscol (max-width: 560px) {
+  .learnerRow {
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-areas:
+      "ava   name"
+      "meter meter"
+      "act   act";
+  }
+  .learnerMeter span { text-align: left; }
+  .learnerActions select { flex: 1 1 120px; max-width: none; }
+}

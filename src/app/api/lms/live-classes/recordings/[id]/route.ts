@@ -1,0 +1,60 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { liveRecordingDirectory } from "@/lib/live-recordings";
+
+/**
+ * Download a live class recording. Staff only — the file is never served from
+ * the public folder.
+ */
+
+type Row = Record<string, unknown>;
+
+const STORED_NAME = /^[a-f0-9-]{36}\.(mp4|webm)$/;
+
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { id } = await context.params;
+  const recordingId = Number(id);
+  if (!Number.isInteger(recordingId) || recordingId <= 0) {
+    return NextResponse.json({ error: "That recording id is not valid." }, { status: 400 });
+  }
+
+  const [rows] = await db.query(
+    "SELECT id, file_name, stored_name, mime, size_bytes FROM live_class_recordings WHERE id = ? LIMIT 1",
+    [recordingId],
+  );
+  const row = (rows as Row[])[0];
+  if (!row) return NextResponse.json({ error: "That recording was not found." }, { status: 404 });
+
+  const stored = String(row.stored_name || "");
+  if (!STORED_NAME.test(stored)) {
+    return NextResponse.json({ error: "That recording file is not valid." }, { status: 400 });
+  }
+
+  const filePath = path.join(liveRecordingDirectory(), stored);
+  let size = Number(row.size_bytes || 0);
+  try {
+    const info = await stat(filePath);
+    size = info.size;
+  } catch {
+    return NextResponse.json({ error: "The recording file is missing from the server." }, { status: 404 });
+  }
+
+  const stream = Readable.toWeb(createReadStream(filePath)) as ReadableStream;
+  return new NextResponse(stream, {
+    headers: {
+      "Content-Type": String(row.mime || "video/mp4"),
+      "Content-Length": String(size),
+      "Content-Disposition": `attachment; filename="${String(row.file_name || "live-class.mp4").replace(/"/g, "")}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}

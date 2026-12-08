@@ -1,0 +1,85 @@
+/* Grades & Reports — local layout for scope filters, tables, detail and recheck form. */
+
+.page { display: grid; gap: 16px; }
+
+.scopeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.scopeField { display: grid; gap: 6px; min-width: 0; }
+.scopeField > span { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted, #667085); }
+.scopeField select,
+.scopeField textarea,
+.scopeField input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #e4e9f0);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink, #101828);
+  font: inherit;
+  font-size: 13px;
+}
+.scopeField textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
+.scopeField select:focus,
+.scopeField textarea:focus,
+.scopeField input:focus { outline: 2px solid #0f7a5c33; border-color: #0f7a5c; }
+
+.tableWrap { margin-top: 12px; overflow-x: auto; border: 1px solid var(--line, #e4e9f0); border-radius: 12px; }
+.table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.table th, .table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+.table th { font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted, #667085); background: #f9fafb; white-space: nowrap; }
+.table td b { display: block; font-weight: 800; color: var(--ink, #101828); }
+.table td small { display: block; margin-top: 2px; color: #98a2b3; font-size: 11px; line-height: 1.45; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tr.active td { background: #f0fdf4; }
+.table tr.totalRow td { background: #f9fafb; border-top: 1px solid var(--line, #e4e9f0); }
+
+.rowActions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rowActions button { display: inline-flex; align-items: center; gap: 5px; }
+.rowActions input, .rowActions select {
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--line, #e4e9f0);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink, #101828);
+  background: #fff;
+}
+
+.detailActions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.detailActions button { display: inline-flex; align-items: center; gap: 7px; }
+
+.docNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px dashed #fedf89;
+  background: #fffaeb;
+  color: #b54708;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.docNote svg { flex: 0 0 auto; margin-top: 1px; }
+
+.feedback {
+  margin-top: 10px;
+  padding: 13px 15px;
+  border: 1px solid var(--line, #e4e9f0);
+  border-left: 3px solid #0f7a5c;
+  border-radius: 12px;
+  background: #f9fafb;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.feedback dt { font-weight: 800; color: var(--ink, #101828); margin-top: 6px; }
+.feedback dd { margin: 0; color: var(--muted, #667085); white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback dt:first-of-type { margin-top: 0; }
+
+.excluded { margin-top: 10px; font-size: 12.5px; line-height: 1.5; }
+.excluded b { color: var(--ink, #101828); }
+
+@media (max-width: 640px) {
+  .scopeGrid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -3,6 +3,7 @@ import { db, query } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 
 type TransferRow = {
+  id: number;
   admissionNo: string;
   studentName: string;
   grade: string;
@@ -20,6 +21,7 @@ export async function GET() {
 
   const rows = await query<TransferRow>(
     `SELECT
+      t.id,
       t.admission_no AS admissionNo,
       s.full_name AS studentName,
       s.grade,
@@ -35,6 +37,33 @@ export async function GET() {
   );
 
   return NextResponse.json(rows);
+}
+
+export async function PATCH(request: Request) {
+  if (!(await getSessionUser())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const id = Number(body?.id);
+  const actionType = body?.actionType;
+  const actionDate = text(body?.actionDate, 10);
+  if (!Number.isSafeInteger(id) || id < 1 || (actionType !== "Transfer" && actionType !== "TC") ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(actionDate) || Number.isNaN(Date.parse(`${actionDate}T00:00:00Z`))) {
+    return NextResponse.json({ error: "Enter a valid action and date." }, { status: 400 });
+  }
+
+  try {
+    const [result] = await db.execute(
+      `UPDATE student_transfer_tc SET action_type = ?, action_date = ?, destination_school = ?, reason = ? WHERE id = ?`,
+      [actionType, actionDate, text(body?.destinationSchool, 180) || null, text(body?.reason, 255) || null, id],
+    );
+    if (!(result as { affectedRows: number }).affectedRows) {
+      return NextResponse.json({ error: "Transfer record not found." }, { status: 404 });
+    }
+    return NextResponse.json({ updated: true });
+  } catch (error) {
+    console.error("Transfer/TC update failed:", error);
+    return NextResponse.json({ error: "Transfer / TC could not be updated." }, { status: 500 });
+  }
 }
 
 export async function POST(request: Request) {

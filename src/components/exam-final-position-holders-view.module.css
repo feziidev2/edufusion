@@ -1,0 +1,475 @@
+/*
+ * Position Holders (For Final Result) — visual layer.
+ *
+ * Shares the global marks-result console (.cmr-*) with the sibling
+ * ranking page, but carries its own flavour: final-result emerald with
+ * gold awards accents, plus the small-screen behaviour (stacked hero,
+ * 2-up policies, full-width actions, sticky first table column).
+ *
+ * Everything is anchored on the hashed .page class, so nothing here can
+ * leak onto other console pages.
+ */
+
+.page {
+  --gold: #f59e0b;
+  --gold-soft: #fde68a;
+  --accent: #059669;
+  --accent-dark: #047857;
+}
+
+/* ============================================================ hero */
+
+.page :global(.cmr-hero) {
+  background:
+    radial-gradient(900px 260px at 6% 120%, rgba(16, 185, 129, 0.3), transparent 62%),
+    radial-gradient(1000px 300px at 90% -30%, rgba(45, 212, 191, 0.32), transparent 60%),
+    linear-gradient(135deg, #052e2b 0%, #0b3b36 45%, #047857 120%);
+}
+
+/* gold hairline across the top — the "stage light" edge */
+.page :global(.cmr-hero)::before {
+  background: linear-gradient(90deg, transparent, var(--gold-soft), var(--gold), var(--gold-soft), transparent);
+  content: "";
+  height: 3px;
+  left: 0;
+  opacity: 0.85;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+/* concentric medal rings, purely decorative */
+.page :global(.cmr-hero)::after {
+  border: 1px solid rgba(253, 230, 138, 0.22);
+  border-radius: 50%;
+  bottom: -140px;
+  content: "";
+  height: 320px;
+  left: -110px;
+  position: absolute;
+  width: 320px;
+}
+
+.page :global(.cmr-hero-orb-a) {
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.45), transparent 70%);
+}
+
+.page :global(.cmr-hero-orb-b) {
+  background: radial-gradient(circle, rgba(253, 230, 138, 0.4), transparent 70%);
+}
+
+.page :global(.cmr-hero-eyebrow) {
+  color: #a7f3d0;
+}
+
+.page :global(.cmr-hero h1) {
+  background: linear-gradient(96deg, #ffffff 12%, #d1fae5 58%, #fde68a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* the scope chip rides inside the clipped heading — keep it solid */
+.page :global(.cmr-hero-scope) {
+  background: rgba(253, 230, 138, 0.92);
+  color: #451a03;
+  font-size: 11px;
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
+.page :global(.cmr-hero-sub) {
+  color: #d3e7e2;
+}
+
+.page :global(.cmr-hero-actions .cmr-btn-ghost) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(253, 230, 138, 0.5);
+  color: #fde68a;
+}
+
+/* hero stats: glass tiles with a gold rail + lift */
+.page :global(.cmr-stat) {
+  border-color: rgba(253, 230, 138, 0.28);
+  border-left: 3px solid rgba(253, 230, 138, 0.75);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.page :global(.cmr-stat):hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-2px);
+}
+
+.page :global(.cmr-stat b) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================================================== workflow strip */
+
+.page :global(.cmr-flow li) {
+  background: linear-gradient(180deg, #ffffff, #f6fffb);
+  border-color: #d1ece2;
+  color: #64748b;
+  position: relative;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.page :global(.cmr-flow li + li)::before {
+  background: #cbd5e1;
+  content: "";
+  height: 1px;
+  left: -9px;
+  position: absolute;
+  top: 50%;
+  width: 9px;
+}
+
+.page :global(.cmr-flow li.cmr-flow-done) :global(.cmr-flow-num) {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #fff;
+}
+
+.page :global(.cmr-flow li.cmr-flow-active) {
+  border-color: #fbbf24;
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.26);
+  color: #052e2b;
+  transform: translateY(-1px);
+}
+
+.page :global(.cmr-flow li.cmr-flow-active) :global(.cmr-flow-num) {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.22);
+  color: #451a03;
+}
+
+/* ============================================================ panels */
+
+.page :global(.cmr-panel) {
+  position: relative;
+}
+
+/* emerald→gold accent strip along the panel head */
+.page :global(.cmr-panel)::before {
+  background: linear-gradient(90deg, var(--accent), rgba(245, 158, 11, 0.8));
+  border-radius: 16px 16px 0 0;
+  content: "";
+  height: 3px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.page :global(.cmr-step) {
+  background: linear-gradient(135deg, #052e2b, var(--accent));
+  box-shadow: 0 8px 16px rgba(5, 150, 105, 0.3);
+  color: #fff;
+  font-size: 12px;
+}
+
+.page :global(.cmr-panel-title h2) {
+  letter-spacing: -0.01em;
+}
+
+.page :global(.cmr-note) {
+  background: linear-gradient(135deg, #f0fdfa, #ecfdf5);
+  border-color: #99f6e4;
+  color: #065f46;
+}
+
+/* one toast at a time, kept in view while scrolling */
+.page :global(.cmr-flash) {
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16);
+  position: sticky;
+  top: 74px;
+  z-index: 30;
+}
+
+/* ==================================================== scheme table */
+
+.page :global(.cmr-table thead th) {
+  background: linear-gradient(135deg, #052e2b, #065f46);
+}
+
+.page :global(.cmr-table tbody tr:hover td) {
+  background: #f6fffb;
+}
+
+.page :global(.cmr-row-active) :global(td) {
+  background: #ecfdf5 !important;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.page :global(.cmr-pos) {
+  background: linear-gradient(135deg, #052e2b, var(--accent));
+}
+
+.page :global(.cmr-table-wrap::-webkit-scrollbar) {
+  height: 8px;
+  width: 8px;
+}
+
+.page :global(.cmr-table-wrap::-webkit-scrollbar-thumb) {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+/* ====================================================== policy cards */
+
+.page :global(.cmr-policy) {
+  background: linear-gradient(180deg, #ffffff, #f6fffb);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.page :global(.cmr-policy):hover {
+  border-color: #a7f3d0;
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.1);
+  transform: translateY(-2px);
+}
+
+.page :global(.cmr-policy-label)::before {
+  background: var(--gold);
+  border-radius: 50%;
+  content: "";
+  display: inline-block;
+  height: 6px;
+  margin-right: 6px;
+  vertical-align: middle;
+  width: 6px;
+}
+
+.page :global(.cmr-segmented-stack button.on) {
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  border-color: #34d399;
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: #065f46;
+}
+
+.page :global(.cmr-stepper b) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* action row: the primary step reads as the headline action */
+.page :global(.cmr-sendrow .cmr-btn-primary) {
+  background: linear-gradient(135deg, var(--accent-dark), var(--accent));
+  border-color: var(--accent-dark);
+  box-shadow: 0 12px 24px rgba(5, 150, 105, 0.28);
+}
+
+.page :global(.cmr-btn-tiny) {
+  min-height: 30px;
+  padding: 5px 10px;
+}
+
+/* ============================================================ podium */
+
+.page :global(.cmr-podium-card) {
+  position: relative;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.page :global(.cmr-podium-card):hover {
+  transform: translateY(-3px);
+}
+
+/* medal disc behind the position number */
+.page :global(.cmr-podium-pos) {
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  border: 1px solid #fcd34d;
+  border-radius: 999px;
+  color: #b45309;
+  font-size: 14px;
+  padding: 5px 12px;
+}
+
+.page :global(.cmr-podium-1) {
+  background: linear-gradient(160deg, #fffdf5, #fef3c7);
+  border: 2px solid #f59e0b;
+  box-shadow: 0 18px 34px rgba(217, 119, 6, 0.26);
+}
+
+.page :global(.cmr-podium-1 .cmr-podium-pos) {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  border-color: #d97706;
+  color: #451a03;
+}
+
+.page :global(.cmr-podium-2 .cmr-podium-pos) {
+  background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+.page :global(.cmr-podium-3 .cmr-podium-pos) {
+  background: linear-gradient(135deg, #fff7ed, #ffedd5);
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
+/* ======================================================= lists & empty */
+
+.page :global(.cmr-excluded li) {
+  background: linear-gradient(180deg, #fffafa, #fff5f5);
+  border-color: #fecaca;
+}
+
+.page :global(.cmr-empty) {
+  background: linear-gradient(180deg, #f6fffb, #f8fafc);
+  border-color: #a7f3d0;
+  color: #64748b;
+}
+
+/* audit timeline: emerald→gold rail */
+.page :global(.cmr-timeline li:last-child::before) {
+  background: linear-gradient(180deg, #e2e8f0, transparent);
+}
+
+.page :global(.cmr-timeline-dot) {
+  background: linear-gradient(135deg, var(--accent), var(--gold));
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.12);
+}
+
+/* published board */
+.page :global(.cmr-callout) {
+  background: linear-gradient(135deg, #f0fdf4, #f6fffb);
+  border-left-color: var(--gold);
+}
+
+/* ======================================================= responsive */
+
+@media (max-width: 900px) {
+  .page :global(.cmr-hero-inner) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .page :global(.cmr-hero-copy) {
+    max-width: none;
+  }
+
+  .page :global(.cmr-hero-stats) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .page :global(.cmr-policies) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page :global(.cmr-split) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .page :global(.cmr-panel) {
+    padding: 16px 14px;
+  }
+
+  .page :global(.cmr-podium) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* an odd last card spans the row instead of leaving a hole */
+  .page :global(.cmr-podium-card:last-child:nth-child(odd)) {
+    grid-column: 1 / -1;
+  }
+
+  /* keep the position/student column visible while scrolling wide tables */
+  .page :global(.cmr-table-wrap) {
+    max-height: 62vh;
+  }
+
+  .page :global(.cmr-table th:first-child),
+  .page :global(.cmr-table td:first-child) {
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    left: 0;
+    position: sticky;
+    z-index: 1;
+  }
+
+  .page :global(.cmr-table th:first-child) {
+    background: #052e2b;
+    z-index: 2;
+  }
+
+  .page :global(.cmr-table tbody tr:nth-child(even) td:first-child) {
+    background: #f8fafc;
+  }
+
+  .page :global(.cmr-table tbody tr:hover td:first-child) {
+    background: #f6fffb;
+  }
+}
+
+@media (max-width: 640px) {
+  .page :global(.cmr-hero) {
+    padding: 20px 16px;
+  }
+
+  .page :global(.cmr-hero h1) {
+    font-size: 22px;
+  }
+
+  .page :global(.cmr-hero-stats) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page :global(.cmr-flow) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page :global(.cmr-flow li) {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .page :global(.cmr-flow li + li)::before {
+    display: none;
+  }
+
+  /* every action becomes a full-width target */
+  .page :global(.cmr-sendrow .cmr-btn) {
+    flex: 1 1 100%;
+  }
+
+  .page :global(.cmr-panel-head) {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .page :global(.cmr-policies) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .page :global(.cmr-podium) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page :global(.cmr-hero-stats) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page :global(.cmr-flow) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .page :global(.cmr-hero-actions .cmr-btn) {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page :global(*) {
+    transition: none !important;
+    animation: none !important;
+  }
+}

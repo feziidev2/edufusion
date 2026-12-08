@@ -117,7 +117,7 @@ export default function LoginPage() {
 
         <p className="mt-4 text-center text-xs text-[var(--muted)]">
           Demo credentials: <span className="font-medium">admin@edufusion.edu</span> /{" "}
-          <span className="font-medium">Admin@2026</span>
+          <span className="font-medium">password123</span>
         </p>
       </div>
     </main>

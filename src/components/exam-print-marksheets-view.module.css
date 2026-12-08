@@ -1,0 +1,102 @@
+.workspace { gap: 13px; }
+.policy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  border: 1px solid #d9e7e7;
+  border-radius: 11px;
+  background: #fff;
+  color: #1b3640;
+}
+.policy > span { background: #e5f2f9; color: #2d6380; }
+.policy p { margin: 0; }
+.policy strong, .policy small { display: block; }
+.policy strong { font-size: 12px; }
+.policy small { font-size: 12px; color: #536976; }
+.controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.controls label { display: grid; gap: 4px; min-width: 0; font-size: 12px; font-weight: 700; }
+.controls select { min-width: 0; max-width: 100%; min-height: 36px; padding: 4px 7px; border: 1px solid #d6e5e7; border-radius: 8px; background: #f8fbfc; color: #244550; }
+.smallNote { margin: 5px 0 0; color: #536976; font-size: 11.5px; }
+.resultTable { border-collapse: collapse; }
+.resultTable tbody tr + tr { border-top: 1px solid #dbe8eb; }
+.output { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 12px 0; padding: 9px; border-radius: 8px; background: #edf6f3; color: #1f4b46; }
+.output :is(strong, small) { display: block; font-size: 12px; }
+.output small { margin-top: 2px; color: #566c6c; }
+.printArea { display: grid; gap: 13px; justify-items: center; padding: clamp(8px, 2cqw, 18px); border: 1px solid #e2edf0; border-radius: 12px; background: #edf4f4; }
+
+.sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 730px;
+  overflow-wrap: anywhere;
+  font: 14px/1.45 Arial, "Segoe UI", sans-serif;
+  color: #213843;
+  background: #fff;
+  border: 1px solid #d5e5e6;
+  border-top: 6px solid #226b62;
+  border-radius: 12px;
+  padding: clamp(12px, 3cqw, 27px);
+  box-shadow: 0 7px 19px #19374712;
+}
+.sheet[data-template="compact"] { padding-block: 15px; }
+.sheet :is(p, h3, dl, dd) { margin: 0; }
+.sheetHeader { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.sheetHeader > div { display: flex; gap: 9px; align-items: center; min-width: 0; }
+.sheetHeader img { display: block; height: 43px; width: 43px; object-fit: contain; flex: none; }
+.sheetHeader strong { display: block; font-size: 17px; font-weight: 750; color: #254c53; }
+.sheetHeader small { display: block; font-size: 11px; color: #4d6873; }
+.sheetHeader > b { padding: 5px 8px; border-radius: 5px; color: #784c22; background: #fcf0dc; font-size: 11px; text-align: center; }
+.sheetHeader > b[data-official="true"] { color: #24695a; background: #e4f3eb; }
+.sheet h3 { margin-top: 20px; color: #183b49; font-weight: 750; font-size: 25px; line-height: 1.13; letter-spacing: -.025em; }
+.sheet .examTitle { margin-top: 3px; color: #4d6873; font-size: 12px; }
+.sheet .student { margin-block: 14px 7px; color: #203947; font-size: 20px; font-weight: 750; }
+.sheet .facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+.facts > div, .sheetResult > div { padding: 7px 8px; border-radius: 5px; background: #f0f6f6; }
+.sheet :is(dt, .sheetResult small) { display: block; color: #4c6872; font-size: 11px; }
+.sheet dd { color: #203947; font-weight: 650; }
+.marks { width: 100%; min-width: 0; margin-top: 14px; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+.marks :is(th, td) { padding: 7px; border: 1px solid #d3e5e5; color: #223f47; text-align: center; white-space: normal; }
+.marks th:first-child { width: 37%; text-align: left; }
+.marks thead th { background: #e5f2ef; }
+.sheetResult { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.sheetResult > div { flex: 1 1 85px; }
+.sheetResult strong { display: block; color: #22454a; font-size: 15px; }
+.sheet .remarks { display: grid; gap: 7px; margin-top: 12px; }
+.remarks > div { padding: 6px 8px; border-left: 2px solid #85b9aa; background: #f4f9f8; }
+.remarks dd { white-space: pre-wrap; font-size: 12px; font-weight: 400; }
+.signatures { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 15px; margin-top: 38px; text-align: center; font-size: 11px; color: #3b535d; }
+.signatures span { border-top: 1px solid #849ba0; padding-top: 5px; }
+.sheet .draftStamp { margin-top: 13px; padding: 6px; border: 1px dashed #af874e; color: #795126; background: #fff8e9; text-align: center; letter-spacing: .1em; font-weight: 750; }
+
+.capture { position: fixed; z-index: -1; top: 0; left: 0; width: 707px; pointer-events: none; background: #fff; }
+.capture > .sheet { width: 707px; max-width: none; padding: 22px; border-radius: 0; box-shadow: none; }
+.capture .sheet h3 { margin-top: 12px; line-height: 34px; }
+.capture .sheet .examTitle { margin-top: 13px; line-height: 20px; }
+
+@container (max-width: 485px) {
+  .controls { grid-template-columns: minmax(0, 1fr); }
+  .sheet .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sheetHeader { flex-wrap: wrap; }
+  .marks :is(td, th) { padding: 5px 2px; font-size: 11px; }
+  .signatures { gap: 6px; }
+}
+
+@page examMarksheet { size: A4 portrait; margin: 13mm; }
+@media print {
+  :global(html):has(.printArea), :global(body):has(.printArea), :global(body) :has(.printArea) {
+    display: block !important; width: auto !important; height: auto !important; min-height: 0 !important;
+    max-width: none !important; max-height: none !important; overflow: visible !important; position: static !important;
+    container-type: normal !important; content-visibility: visible !important; margin: 0 !important; padding: 0 !important;
+    border: 0 !important; background: #fff !important; box-shadow: none !important;
+  }
+  :global(body):has(.printArea) > :not(:has(.printArea)):not(.printArea),
+  :global(body) :has(.printArea) > :not(:has(.printArea)):not(.printArea) { display: none !important; }
+  .printArea { display: block; page: examMarksheet; padding: 0; border: 0; border-radius: 0; background: #fff; print-color-adjust: exact; }
+  .sheet { break-before: page; width: 100%; max-width: none; padding: 18px; border-radius: 0; box-shadow: none; overflow: visible; }
+  .sheet:first-child { break-before: auto; }
+  .sheet .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sheetHeader, .facts, .marks, .sheetResult, .remarks > div, .signatures { break-inside: avoid; }
+}
+

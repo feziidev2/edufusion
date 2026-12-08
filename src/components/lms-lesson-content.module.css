@@ -1,0 +1,224 @@
+/* The body of a lesson — shared by the teacher preview and the student course. */
+
+.stack { display: grid; gap: 12px; }
+
+.empty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--line, #e3e8f1);
+  border-radius: 12px;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------- players */
+
+.player {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  border-radius: 12px;
+  background: #0d1512;
+  object-fit: contain;
+}
+
+.embedBox {
+  position: relative;
+  width: 100%;
+  padding-top: 56.25%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0d1512;
+}
+.embedBox iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.previewImage {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #e3e8f1);
+  object-fit: contain;
+  background: #f8fafc;
+}
+
+.pdfFrame {
+  display: block;
+  width: 100%;
+  height: 460px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #e3e8f1);
+  background: #f8fafc;
+}
+
+/* ----------------------------------------------------------------- cards */
+
+.fileCard {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border: 1px solid var(--line, #e3e8f1);
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.fileIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--wa-soft, #e7f6ee);
+  color: var(--wa, #128c4b);
+}
+
+.fileName {
+  min-width: 0;
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink, #101828);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkCard {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border: 1px solid var(--line, #e3e8f1);
+  border-radius: 12px;
+  background: #fbfcfe;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.linkCard:hover { border-color: var(--wa, #128c4b); background: var(--wa-soft, #e7f6ee); }
+.linkCard .fileName { overflow-wrap: anywhere; white-space: normal; }
+
+.openMark { color: var(--muted, #667085); flex: none; }
+
+.noteCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--line, #e3e8f1);
+  border-radius: 12px;
+  background: #fbfcfe;
+  color: var(--wa, #128c4b);
+}
+.noteCard strong { display: block; font-size: 12.5px; color: var(--ink, #101828); }
+.noteCard p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted, #667085); white-space: pre-wrap; }
+
+.hint { margin: 0; font-size: 11.5px; color: var(--muted, #667085); line-height: 1.5; }
+
+.pullQuote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--muted, #667085);
+}
+
+/* --------------------------------------------------------------- actions */
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.metaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: #475467;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.primaryBtn,
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.primaryBtn {
+  border: 1px solid transparent;
+  background: var(--ink, #101828);
+  color: #fff;
+}
+.ghostBtn {
+  border: 1px solid var(--line, #e3e8f1);
+  background: #fff;
+  color: #344054;
+}
+.ghostBtn:hover { border-color: #c6cedb; }
+
+/* ----------------------------------------------------------------- prose */
+
+.prose {
+  font-size: 14px;
+  line-height: 1.72;
+  color: var(--ink, #101828);
+  overflow-wrap: anywhere;
+}
+.prose :is(h1, h2, h3, h4) { margin: 18px 0 7px; font-weight: 800; line-height: 1.35; }
+.prose h1 { font-size: 20px; }
+.prose h2 { font-size: 18px; }
+.prose h3 { font-size: 16px; }
+.prose :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 12px; }
+.prose :is(ul, ol) { padding-left: 22px; }
+.prose li { margin-bottom: 4px; }
+.prose b, .prose strong { font-weight: 800; }
+.prose a { color: var(--wa, #128c4b); text-decoration: underline; text-underline-offset: 2px; }
+.prose img { max-width: 100%; height: auto; border-radius: 10px; }
+.prose blockquote {
+  padding: 9px 13px;
+  border-left: 3px solid var(--wa, #128c4b);
+  border-radius: 0 8px 8px 0;
+  background: #f6faf8;
+  color: #344054;
+}
+.prose pre {
+  padding: 12px 13px;
+  border-radius: 9px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 12.5px;
+  overflow-x: auto;
+}
+.prose code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.prose :is(th, td) { padding: 7px 9px; border: 1px solid var(--line, #e3e8f1); text-align: left; }
+.prose th { background: #f8fafc; font-weight: 800; }

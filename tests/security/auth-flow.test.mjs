@@ -158,7 +158,7 @@ test("login rate limiting kicks in after 5 attempts per IP", async () => {
 
 test("valid credentials work and the session cookie is hardened", async () => {
   // Distinct spoofed IP: earlier tests' buckets must not block a legit login.
-  const res = await login({ email: "admin@edufusion.edu", password: "Admin@2026" }, { "X-Forwarded-For": "203.0.113.77" });
+  const res = await login({ email: "admin@edufusion.edu", password: "password123" }, { "X-Forwarded-For": "203.0.113.77" });
   assert.equal(res.status, 200);
   const data = await res.json();
   assert.equal(data.user.role, "admin");

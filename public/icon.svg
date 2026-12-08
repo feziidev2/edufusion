@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="EduFusion Suite">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d4a41"/>
+      <stop offset="1" stop-color="#1c795d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g fill="none" stroke="#d9f5e6" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 150c-34-26-84-34-124-22v216c40-12 90-4 124 22 34-26 84-34 124-22V128c-40-12-90-4-124 22z"/>
+    <path d="M256 150v216"/>
+  </g>
+  <circle cx="404" cy="112" r="18" fill="#83e5b6"/>
+</svg>

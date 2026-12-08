@@ -1,0 +1,82 @@
+.workspace { --ink: #17323e; --muted: #516a75; --line: #dae7e8; --accent: #116a66; }
+.workspace .hero {
+  background: radial-gradient(ellipse at 88% 110%, #208478, transparent 61%), linear-gradient(115deg, #102d3d, #154b4e);
+  box-shadow: 0 12px 28px #143d462b;
+}
+.hero > div:first-child > p:first-child { color: #c2eee3; }
+.hero button:first-child { color: #19403e; background: #d1f5e8; }
+.hero button:nth-child(2) { color: #edfdfa; background: #1f4950; border-color: #a4ded07a; }
+.hero button:first-child:hover:not(:disabled) { background: #e6fff6; }
+.hero button:nth-child(2):hover:not(:disabled) { background: #2d6269; }
+.hero .stack {
+  position: absolute; top: 20px; left: 67px; width: 77px; height: 102px; transform: rotate(13deg);
+  border: 1px solid #ecdaa970; border-radius: 10px; background: #f1d79a; box-shadow: 0 14px 26px #102f3b88;
+}
+.hero .stack + div { color: #167266; background: linear-gradient(140deg, white, #cbeee7); }
+.hero .stack + div i { background: #83c6b7; }
+.workspace :is(button, a):focus-visible, .dialog :is(button, input, select):focus-visible { outline-color: #177c73; }
+.workspace .hero button:focus-visible { outline-color: #e7f8f3; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 13px; }
+.tools label { flex: 1 1 235px; margin: 0; }
+.tools select, .dialog input, .dialog select { border: 1px solid #cfdfdf; border-radius: 8px; background: #f7fbfa; color: #17323e; }
+.tools select { max-width: 100%; min-height: 37px; padding-inline: 8px; font-size: 12px; }
+.list { display: grid; gap: 7px; margin: 11px 0 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .95fr) auto auto; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #f8fbfb; }
+.row[data-selected="true"] { background: #edf8f5; border-color: #a9d8ce; }
+.row > div { min-width: 0; overflow-wrap: anywhere; }
+.row strong, .weights strong, .results small { display: block; }
+.row strong { font-size: 13px; }
+.row small, .weights small, .results small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.row > div:last-child { justify-content: flex-end; }
+.empty { display: flex; gap: 9px; align-items: center; min-height: 58px; background: #f6faf9; }
+.empty svg { color: #137568; flex-shrink: 0; }
+.detailGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 13px; }
+.detailCard { min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 11px; background: #f7fbfa; }
+.detailCard h3, .previewHead h3, .componentHeading h3 { margin: 0; font-size: 14px; font-weight: 760; }
+.weights, .rules { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; }
+.weights li, .rules > div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 7px; border-radius: 7px; background: white; font-size: 12px; overflow-wrap: anywhere; }
+.weights b, .rules dd { flex: 0 0 auto; max-width: 63%; margin: 0; color: #11665e; font-weight: 700; text-align: right; }
+.previewHead { display: grid; gap: 3px; margin: 15px 0 8px; }
+.previewHead p, .componentHeading p { margin: 0; color: #516a75; font-size: 12px; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 7px; }
+.metrics div { padding: 8px 10px; border-radius: 9px; background: #eaf5f2; }
+.metrics :is(small, strong) { display: block; }
+.metrics small { color: #406561; font-size: 11px; }
+.metrics strong { color: #154943; font-size: 20px; }
+.workspace .results { width: 100%; min-width: 0; }
+.results th, .results td { padding: 8px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+.results thead th { position: sticky; top: 0; color: #255455; background: #e8f3f1; text-align: left; }
+.results tbody th { color: var(--ink); background: #fff; text-align: left; }
+.dialog:modal { width: min(760px, calc(100vw - 22px)); }
+.dialog::backdrop { background: #112e3e96; }
+.editorFields, .component { display: grid; min-width: 0; margin: 0; gap: 9px; }
+.editorFields { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; border: 0; }
+.wide, .componentHeading, .component { grid-column: 1 / -1; }
+.wide:has(> label), .sourceField { display: grid; min-width: 0; gap: 4px; }
+.wide label, .sourceField label { color: #314e59; font-size: 11.5px; font-weight: 730; }
+.wide :is(input, select), .sourceField select { width: 100%; min-width: 0; min-height: 35px; padding: 5px 7px; font-size: 12px; }
+.componentHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding-top: 5px; }
+.component { grid-template-columns: minmax(0, .75fr) minmax(0, 2.6fr) minmax(0, .65fr) auto; align-items: end; padding: 4px 8px 8px; border: 1px solid #d5e6e4; border-radius: 8px; }
+.component legend { padding: 0 5px; color: #176c62; font-size: 11px; font-weight: 700; }
+@container (max-width: 540px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .row > div:nth-child(2) { grid-area: 2 / 1; }
+  .row > div:last-child { grid-column: 1 / -1; justify-content: flex-start; }
+  .detailGrid { grid-template-columns: 1fr; }
+  .results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .results, .results tbody { display: block; }
+  .results tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .results tr + tr { border-top: 1px solid var(--line); }
+  .results tbody th { grid-column: 1 / -1; background: #f1f8f6; }
+  .results td, .results tbody th { display: block; border: 0; }
+  .results td::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; font-weight: 740; }
+}
+@media (max-width: 520px) {
+  .component { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sourceField { grid-column: 1 / -1; grid-row: 2; }
+  .component button { justify-self: end; grid-area: 1 / 2; }
+  .component > div:nth-last-child(2) { grid-column: 1; }
+}
+.workspace .primary, .dialog .primary { color: #fff; background: #146e66; }
+.workspace .primary:hover:not(:disabled), .dialog .primary:hover:not(:disabled) { background: #10584f; }
+.dialog .dialogActions { position: sticky; bottom: 0; z-index: 1; margin: 0 -14px -14px; padding: 9px 14px; border-top: 1px solid #dce8e6; background: #f7fbfa; }

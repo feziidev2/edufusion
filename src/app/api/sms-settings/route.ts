@@ -1,0 +1,155 @@
+import { NextResponse } from "next/server";
+import { db, query as dbQuery } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
+import { text } from "@/lib/fee-rules";
+
+type Rows = Record<string, unknown>[];
+const q = (sql: string, params: unknown[] = []) => dbQuery<Record<string, unknown>>(sql, params as (string | number | null)[]);
+
+export async function GET(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const versions = await q("SELECT * FROM sms_settings_versions ORDER BY created_at DESC, id DESC");
+    return NextResponse.json({
+      options: { providers: ["Twilio", "Jazz", "Telenor", "PTCL", "Custom HTTP"], senderTypes: ["Short code", "Alphanumeric", "Numeric"] },
+      versions: (versions as Rows[number][]).map(mapVersion),
+      userRole: user.role,
+    });
+  } catch (err) {
+    console.error("sms settings GET failed", err);
+    return NextResponse.json({ error: "The SMS settings could not be loaded." }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const actor = user.name || user.email || "office";
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const kind = text(body.kind, 20);
+
+    if (kind === "save") {
+      const provider = text(body.provider, 60) || "Twilio";
+      const senderId = text(body.senderId, 60);
+      const apiUrl = text(body.apiUrl, 255);
+      const apiKey = text(body.apiKey, 200);
+      const apiSecret = text(body.apiSecret, 200);
+      const dailyLimit = Math.max(1, Number(body.dailyLimit) || 1000);
+      const monthlyLimit = Math.max(1, Number(body.monthlyLimit) || 10000);
+      const testRecipient = text(body.testRecipient, 40);
+      if (!senderId) return bad("Sender ID is required.");
+      const mask = (v: string) => v.length <= 4 ? "****" : "****" + v.slice(-4);
+      const [last] = (await q("SELECT version_no FROM sms_settings_versions ORDER BY id DESC LIMIT 1", [])) as Rows[number][];
+      const lastNo = (last as Rows[number])?.version_no || "SMS-2026-0000";
+      const num = parseInt(String(lastNo).split("-").pop() || "0", 10) + 1;
+      const versionNo = `SMS-${new Date().getFullYear()}-${String(num).padStart(4, "0")}`;
+      const [result] = await db.execute(
+        `INSERT INTO sms_settings_versions (version_no, provider, sender_id, api_url, api_key_masked, api_secret_masked, daily_limit, monthly_limit, test_recipient, is_active, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+        [versionNo, provider, senderId, apiUrl, mask(apiKey), mask(apiSecret), dailyLimit, monthlyLimit, testRecipient, actor],
+      );
+      await audit(actor, "sms version saved", versionNo);
+      return NextResponse.json({ message: `SMS settings version ${versionNo} saved as DRAFT.`, id: Number((result as { insertId: number }).insertId), versionNo });
+    }
+
+    if (kind === "activate") {
+      if (user.role !== "admin") return NextResponse.json({ error: "Activating needs admin permission." }, { status: 403 });
+      const versionId = Number(body.versionId);
+      if (!versionId) return bad("No version selected.");
+      const rows = await q("SELECT id, version_no FROM sms_settings_versions WHERE id = ?", [versionId]);
+      const v = (rows as Rows[number][])[0];
+      if (!v) return NextResponse.json({ error: "That version no longer exists." }, { status: 404 });
+      const connection = await db.getConnection();
+      try {
+        await connection.beginTransaction();
+        await connection.query("UPDATE sms_settings_versions SET is_active = 0");
+        await connection.query("UPDATE sms_settings_versions SET is_active = 1, activated_by = ?, activated_at = NOW() WHERE id = ?", [actor, versionId]);
+        await connection.commit();
+        await audit(actor, "sms version activated", String(v.version_no));
+        return NextResponse.json({ message: `Version ${v.version_no} is now ACTIVE.` });
+      } catch (err) {
+        await connection.rollback().catch(() => undefined);
+        throw err;
+      } finally {
+        connection.release();
+      }
+    }
+
+    if (kind === "test-connection") {
+      if (user.role !== "admin") return NextResponse.json({ error: "Connection tests need admin permission." }, { status: 403 });
+      const versionId = Number(body.versionId);
+      const rows = versionId ? await q("SELECT * FROM sms_settings_versions WHERE id = ?", [versionId]) : [];
+      const v = (rows as Rows[number][])[0];
+      if (!v) return bad("Save a version first, then test.");
+      /*
+       * Honest state: secrets are stored masked only, and no SMS gateway is
+       * wired into this deployment, so a live connection cannot be verified.
+       * The test records exactly that instead of pretending to reach Twilio.
+       */
+      const detail = !v.api_key_masked
+        ? "No API key saved on this version — enter it in the configuration above, save, then test again."
+        : "Credentials are stored masked only and no SMS gateway is wired into this deployment — a live connection cannot be verified. Configure an SMS relay to enable real dispatch.";
+      const status = "Failed";
+      await q("UPDATE sms_settings_versions SET last_test_status = ?, last_test_detail = ?, last_test_at = NOW() WHERE id = ?", [status, detail, Number(v.id)]);
+      await q("UPDATE sms_settings_versions SET available_credits = ? WHERE id = ?", [null, Number(v.id)]);
+      await audit(actor, "sms connection tested", `version ${v.version_no}: ${detail}`);
+      return NextResponse.json({ message: `Connection test recorded: ${detail}`, status, detail });
+    }
+
+    if (kind === "test-send") {
+      if (user.role !== "admin") return NextResponse.json({ error: "Test sends need admin permission." }, { status: 403 });
+      const versionId = Number(body.versionId);
+      const recipient = text(body.recipient, 40);
+      if (!recipient) return bad("Enter a test recipient number.");
+      if (!/^[+\d][\d\s-]{6,}$/.test(recipient)) return bad("Enter a valid phone number for the test send.");
+      const rows = versionId ? await q("SELECT * FROM sms_settings_versions WHERE id = ?", [versionId]) : [];
+      const v = (rows as Rows[number][])[0];
+      if (!v) return bad("Save a version first.");
+      const detail = "SMS gateway not wired — no message was sent; the test is recorded as failed (honest state).";
+      await q("UPDATE sms_settings_versions SET last_test_status = 'Failed', last_test_detail = ?, last_test_at = NOW() WHERE id = ?", [detail, Number(v.id)]);
+      await audit(actor, "sms test send", `to ${recipient}: ${detail}`);
+      return NextResponse.json({ message: detail, status: "Failed" });
+    }
+
+    return bad(`Unknown request kind "${kind}".`);
+  } catch (err) {
+    console.error("sms settings POST failed", err);
+    return NextResponse.json({ error: "The SMS settings action could not be completed." }, { status: 500 });
+  }
+}
+
+function mapVersion(v: Rows[number]) {
+  return {
+    id: Number(v.id),
+    versionNo: String(v.version_no),
+    provider: String(v.provider || ""),
+    senderId: String(v.sender_id || ""),
+    apiUrl: String(v.api_url || ""),
+    apiKeyMasked: String(v.api_key_masked || ""),
+    apiSecretMasked: String(v.api_secret_masked || ""),
+    dailyLimit: Number(v.daily_limit) || 0,
+    monthlyLimit: Number(v.monthly_limit) || 0,
+    testRecipient: String(v.test_recipient || ""),
+    lastTestStatus: String(v.last_test_status || ""),
+    lastTestDetail: String(v.last_test_detail || ""),
+    lastTestAt: v.last_test_at ? String(v.last_test_at).slice(0, 19) : "",
+    availableCredits: v.available_credits === null ? null : Number(v.available_credits),
+    isActive: Number(v.is_active) === 1,
+    activatedBy: v.activated_by ? String(v.activated_by) : "",
+    activatedAt: v.activated_at ? String(v.activated_at).slice(0, 19) : "",
+    createdBy: String(v.created_by || ""),
+    createdAt: String(v.created_at || ""),
+  };
+}
+
+function bad(error: string) {
+  return NextResponse.json({ error }, { status: 400 });
+}
+
+
+
+function audit(actor: string, action: string, detail: string) {
+  return q("INSERT INTO automation_audit_log (actor, action, detail) VALUES (?, ?, ?)", [actor, action, detail]);
+}

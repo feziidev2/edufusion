@@ -6,6 +6,20 @@ import QRCode from "qrcode";
 import { GraduationCap, Landmark } from "lucide-react";
 import { formatCardDate } from "@/lib/format";
 
+export type CustomDesignData = {
+  headerBg?: string;
+  headerText?: string;
+  accentColor?: string;
+  bodyBg?: string;
+  fontFamily?: string;
+  showQr?: boolean;
+  showSchoolLogo?: boolean;
+  layout?: string;
+  headerHtml?: string;
+  bodyHtml?: string;
+  footerHtml?: string;
+};
+
 export type IdCardSettings = {
   school: string;
   session: string;
@@ -13,6 +27,7 @@ export type IdCardSettings = {
   validUntil: string;
   principal: string;
   design?: string;
+  customDesign?: CustomDesignData | null;
 };
 
 export type IdCardStudent = {
@@ -44,22 +59,64 @@ export default function SchoolIdCard({ student, settings, qrDataUrl }: { student
 
   useEffect(() => {
     if (qrDataUrl) return;
-    const payload = JSON.stringify({
-      iss: "EduFusion",
-      id: student.id,
-      name: student.name,
-      cls: student.grade.replace("Grade ", ""),
-      sec: student.section,
-      v: settings.validUntil,
-    });
+    // Preview QR values are random opaque tokens. Real issued cards receive a
+    // server-generated credential ID; no CNIC, health or personal data is encoded.
+    const payload = `EFCARD:PREVIEW:${crypto.randomUUID()}`;
     QRCode.toDataURL(payload, { width: 224, margin: 1, errorCorrectionLevel: "H", color: { dark: "#0f172a", light: "#ffffff" } })
       .then(setGeneratedQr)
       .catch(() => setGeneratedQr(""));
-  }, [qrDataUrl, student.id, student.name, student.grade, student.section, settings.validUntil]);
+  }, [qrDataUrl]);
 
   const qr = qrDataUrl || generatedQr;
   const photoSrc = student.photoUrl?.trim() ?? "";
+  const custom = settings.customDesign;
   const accent = settings.design?.toLowerCase() ?? "classic";
+
+  const customStyle: React.CSSProperties = custom ? {
+    ...(custom.headerBg ? { '--card-header-bg': custom.headerBg } as React.CSSProperties : {}),
+    ...(custom.accentColor ? { '--card-accent': custom.accentColor } as React.CSSProperties : {}),
+    ...(custom.bodyBg ? { '--card-body-bg': custom.bodyBg } as React.CSSProperties : {}),
+    ...(custom.headerText ? { '--card-header-text': custom.headerText } as React.CSSProperties : {}),
+    fontFamily: custom.fontFamily || undefined,
+  } : {};
+
+  if (custom) {
+    return (
+      <div
+        className="id-card-pretty id-card-custom"
+        style={customStyle}
+        dangerouslySetInnerHTML={{
+          __html: `
+            ${custom.headerHtml || `<div class="custom-header" style="background:${custom.headerBg || '#2563eb'};color:${custom.headerText || '#fff'};padding:24px 32px;display:flex;align-items:center;gap:16px">
+              ${custom.showSchoolLogo !== false ? '<div style="width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center"><svg width="28" height="28" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3L1 9l4 2.18v6L12 21l7-3.82v-6l2-1.09V17h2V9L12 3zm6.82 6L12 12.72 5.18 9 12 5.28 18.82 9zM17 15.99l-5 2.73-5-2.73v-3.72L12 15l5-2.73v3.72z"/></svg></div>' : ''}
+              <div>
+                <div style="font-size:20px;font-weight:800">${settings.school}</div>
+                <div style="font-size:11px;opacity:0.85">Student ID Card</div>
+              </div>
+            </div>`}
+            ${custom.bodyHtml || `<div style="padding:24px 32px;display:flex;gap:32px">
+              <div style="text-align:center">
+                <div style="width:120px;height:120px;border-radius:16px;border:3px solid ${custom.accentColor || '#2563eb'};overflow:hidden;background:#f1f5f9;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700;color:#64748b">${initialsOf(student.name)}</div>
+                <div style="font-size:18px;font-weight:700;color:#0f172a">${student.name}</div>
+                <div style="font-size:13px;font-weight:600;color:${custom.accentColor || '#2563eb'}">ID: ${student.id}</div>
+              </div>
+              <div style="flex:1;font-size:13px;line-height:2">
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9"><span style="color:#64748b">Class</span><span style="font-weight:600">${student.grade}</span></div>
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9"><span style="color:#64748b">Section</span><span style="font-weight:600">${student.section}</span></div>
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9"><span style="color:#64748b">Guardian</span><span style="font-weight:600">${student.father || '—'}</span></div>
+                <div style="display:flex;justify-content:space-between;border-bottom:1px solid #f1f5f9"><span style="color:#64748b">Status</span><span style="font-weight:600">${student.status || 'Active'}</span></div>
+                <div style="display:flex;justify-content:space-between"><span style="color:#64748b">Valid Until</span><span style="font-weight:600">${settings.validUntil}</span></div>
+              </div>
+            </div>`}
+            ${custom.footerHtml || `<div style="border-top:1px solid #e2e8f0;background:#f8fafc;padding:12px 32px;font-size:10px;color:#64748b;display:flex;justify-content:space-between">
+              <span>${settings.school} • Session ${settings.session}</span>
+              <span>${settings.principal} • Authorized</span>
+            </div>`}
+          `,
+        }}
+      />
+    );
+  }
 
   return (
     <div className={`id-card-pretty accent-${accent}`}>

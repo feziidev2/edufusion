@@ -1,0 +1,107 @@
+.export {
+  display: grid;
+  min-width: 150px;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid #b7dfd85e;
+  border-radius: 12px;
+  background: #123c4a99;
+  text-align: center;
+}
+
+.export button {
+  justify-content: center;
+}
+
+.export small {
+  color: #dbefeb;
+  font-size: 0.73rem;
+}
+
+.page .table th:last-child {
+  width: 10%;
+}
+
+.table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.statusSummary {
+  margin-top: 14px;
+}
+
+.searchControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid #d8e0ea;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.searchControl svg {
+  flex: none;
+}
+
+.searchField .searchControl input {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  font-weight: 400;
+}
+
+.searchControl:focus-within {
+  outline: 2px solid var(--voucher-teal);
+  outline-offset: 1px;
+}
+
+.searchField .searchControl input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.detail :global(.svr-infogrid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  overflow-wrap: anywhere;
+}
+
+.detailTable {
+  max-width: 100%;
+  margin-top: 12px;
+  border: 1px solid var(--voucher-border);
+  border-radius: 10px;
+  overflow: auto;
+}
+
+.detailTable table {
+  min-width: 430px;
+}
+
+@container voucher-page (width > 830px) {
+  .page .filters.filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
+  }
+}
+
+@container voucher-page (max-width: 830px) {
+  .searchField {
+    grid-column: 1 / -1;
+  }
+
+  .table :global(.dpv-chip) {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+@container voucher-page (max-width: 550px) {
+  .export {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    padding: 7px;
+  }
+}

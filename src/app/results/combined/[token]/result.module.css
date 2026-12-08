@@ -1,0 +1,25 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #eaf7f4;
+  color: #153534;
+}
+
+.page article {
+  width: min(100%, 580px);
+  padding: clamp(24px, 6vw, 46px);
+  border-top: 6px solid #087267;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 16px 44px #15353418;
+}
+
+.page strong { color: #087267; font-size: 13px; }
+.page h1 { margin: 10px 0 4px; font-size: clamp(25px, 5vw, 36px); font-weight: 750; overflow-wrap: anywhere; }
+.page p { color: #496461; }
+.page dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.page dl div { border-radius: 10px; padding: 14px; background: #eff8f6; }
+.page dt { font-size: 13px; }
+.page dd { font-size: 21px; font-weight: 750; }

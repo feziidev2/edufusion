@@ -1,0 +1,3 @@
+import { getSessionUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+export async function GET(_request:Request,context:RouteContext<"/api/tasks/attachments/[id]">){if(!(await getSessionUser()))return Response.json({error:"Unauthorized"},{status:401});const id=Number((await context.params).id);const [rows]=await db.query("SELECT filename,mime,file_data AS data FROM task_attachments WHERE id=?",[id]);const file=(rows as {filename:string;mime:string;data:Buffer}[])[0];if(!file)return Response.json({error:"Attachment not found."},{status:404});return new Response(new Uint8Array(file.data),{headers:{"Content-Type":file.mime,"Content-Disposition":`inline; filename="${file.filename.replace(/[\r\n"\\/]/g,"_")}"`,"Cache-Control":"private, no-store"}});}

@@ -10,6 +10,9 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "EduFusion Suite",
   description: "School management and LMS frontend for EduFusion Suite.",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon.svg" },
+  appleWebApp: { capable: true, title: "EduFusion", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

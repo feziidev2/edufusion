@@ -50,6 +50,11 @@ export function rateLimit(key: string, max = MAX_ATTEMPTS, windowMs = WINDOW_MS)
   return { allowed: true, remaining: max - bucket.count, retryAfterSeconds: 0 };
 }
 
+/** Clears one bucket, e.g. after a successful login so it doesn't eat an attempt. */
+export function resetRateLimit(key: string) {
+  buckets.delete(key);
+}
+
 /** Test hook: clear all buckets between tests. */
 export function resetRateLimiter() {
   buckets.clear();

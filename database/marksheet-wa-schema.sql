@@ -1,0 +1,62 @@
+-- Exam Management > Send Marksheets Via WhatsApp (particular exam + final result).
+-- One pair of tables serves both scopes: Exam (published exam marksheets)
+-- and Final (published final-result schemes). Dispatch stays honest:
+-- Queued/Sent/Failed/Skipped/Revoked are tracked per message.
+CREATE TABLE IF NOT EXISTS wa_marksheet_batches (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  batch_no VARCHAR(32) NOT NULL,
+  scope_type ENUM('Exam','Final') NOT NULL DEFAULT 'Exam',
+  scope_id BIGINT UNSIGNED NOT NULL,
+  scope_no VARCHAR(32) NOT NULL DEFAULT '',
+  scope_name VARCHAR(150) NOT NULL DEFAULT '',
+  class_name VARCHAR(60) NOT NULL DEFAULT '',
+  detail_label VARCHAR(120) NOT NULL DEFAULT '',
+  assessment_date DATE NULL,
+  message_kind ENUM('Message','Document') NOT NULL DEFAULT 'Document',
+  template_body TEXT NOT NULL,
+  recipient_count INT NOT NULL DEFAULT 0,
+  skipped_count INT NOT NULL DEFAULT 0,
+  queued_count INT NOT NULL DEFAULT 0,
+  sent_count INT NOT NULL DEFAULT 0,
+  failed_count INT NOT NULL DEFAULT 0,
+  revoked_count INT NOT NULL DEFAULT 0,
+  provider VARCHAR(100) NOT NULL DEFAULT '',
+  created_by VARCHAR(120) NOT NULL DEFAULT '',
+  created_by_id BIGINT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_wa_marksheet_batch (batch_no),
+  KEY idx_wa_marksheet_scope (scope_type, scope_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS wa_marksheet_messages (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  batch_id BIGINT UNSIGNED NOT NULL,
+  batch_no VARCHAR(32) NOT NULL DEFAULT '',
+  scope_type ENUM('Exam','Final') NOT NULL DEFAULT 'Exam',
+  scope_id BIGINT UNSIGNED NOT NULL,
+  scope_name VARCHAR(150) NOT NULL DEFAULT '',
+  student_id BIGINT UNSIGNED NOT NULL,
+  admission_no VARCHAR(40) NOT NULL DEFAULT '',
+  full_name VARCHAR(120) NOT NULL DEFAULT '',
+  section VARCHAR(20) NOT NULL DEFAULT '',
+  roll_number VARCHAR(20) NOT NULL DEFAULT '',
+  guardian_name VARCHAR(120) NOT NULL DEFAULT '',
+  guardian_mobile VARCHAR(32) NOT NULL DEFAULT '',
+  entry_status VARCHAR(30) NOT NULL DEFAULT '',
+  obtained DECIMAL(8,2) NULL,
+  max_marks DECIMAL(8,2) NULL,
+  percentage DECIMAL(6,2) NULL,
+  grade VARCHAR(12) NOT NULL DEFAULT '',
+  body TEXT NULL,
+  result_token VARCHAR(64) NULL,
+  link_expires_at DATETIME NULL,
+  status ENUM('Queued','Sent','Failed','Skipped','Revoked') NOT NULL DEFAULT 'Queued',
+  skip_reason VARCHAR(255) NOT NULL DEFAULT '',
+  error VARCHAR(255) NULL,
+  sent_at DATETIME NULL,
+  revoked_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_wa_marksheet_token (result_token),
+  KEY idx_wa_marksheet_msg_batch (batch_id, status),
+  KEY idx_wa_marksheet_msg_scope (scope_type, scope_id, student_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

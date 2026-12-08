@@ -1,0 +1,410 @@
+.page {
+  display: grid;
+  gap: 18px;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  align-items: start;
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted-foreground, #6b7280);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.actionsEnd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.field small {
+  font-weight: 400;
+}
+
+.input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border, #d7dce3);
+  border-radius: 10px;
+  background: var(--background, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.input:focus {
+  outline: 2px solid var(--ring, #6366f1);
+  outline-offset: 1px;
+}
+
+.input:disabled {
+  opacity: 0.6;
+}
+
+.footRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.schedule {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border, #d7dce3);
+  border-radius: 12px;
+}
+
+.checks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  font-size: 0.87rem;
+}
+
+.check b {
+  display: block;
+}
+
+.check small {
+  color: var(--muted-foreground, #6b7280);
+  line-height: 1.45;
+}
+
+.dot {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 999px;
+  border: 2px solid var(--border, #cbd5e1);
+}
+
+.dotOk {
+  border-color: #16a34a;
+  background: #16a34a;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+
+.mail {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border, #d7dce3);
+  border-radius: 14px;
+  background: var(--card, #fff);
+}
+
+.mailMeta {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.mailMeta dt {
+  color: var(--muted-foreground, #6b7280);
+}
+
+.mailMeta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mailSubject {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.mailBody {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.mailLink {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.mailFoot {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border, #d7dce3);
+  color: var(--muted-foreground, #6b7280);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.kv {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.kv div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #d7dce3);
+  border-radius: 10px;
+}
+
+.kv dt {
+  color: var(--muted-foreground, #6b7280);
+  font-size: 0.78rem;
+}
+
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.states {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.toolbar .field {
+  min-width: 180px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+.table th,
+.table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--muted-foreground, #6b7280);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.table small {
+  display: block;
+  color: var(--muted-foreground, #6b7280);
+  line-height: 1.4;
+}
+
+.table td:last-child {
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 18px;
+  text-align: center;
+  color: var(--muted-foreground, #6b7280);
+}
+
+/* ------------------------------------------------------- primary action */
+
+/*
+ * The send action is the page's headline control, so it is styled on its own
+ * instead of reusing a shared utility class: a pill that carries its own
+ * gradient, glow, icon disc and a light sweep on hover. It stays an honest
+ * control — same handler, same disabled rules, same confirmation dialog.
+ */
+
+.sendBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 20px 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981 0%, #0f9a6b 42%, #0a6b4d 100%);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow:
+    0 14px 28px -16px rgba(6, 120, 86, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition: transform 0.18s ease, box-shadow 0.24s ease, filter 0.2s ease;
+}
+
+.sendBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 20px 34px -16px rgba(6, 120, 86, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.sendBtn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.sendBtn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.45) opacity(0.62);
+  box-shadow: 0 8px 18px -16px rgba(6, 120, 86, 0.9);
+}
+
+.sendBtn:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+.sendIcon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sendBtn:hover:not(:disabled) .sendIcon {
+  transform: translateX(3px) rotate(-14deg);
+}
+
+.sendLabel {
+  position: relative;
+  z-index: 1;
+}
+
+/* Light sweep that crosses the button when it is hovered. */
+.sendSweep {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -45%;
+  width: 38%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  transform: skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sendBtn:hover:not(:disabled) .sendSweep {
+  animation: sendSweep 0.95s ease;
+}
+
+/* The scheduled variant keeps the same shape in the schedule colour. */
+.sendBtnSchedule {
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 45%, #3730a3 100%);
+  box-shadow:
+    0 14px 28px -16px rgba(79, 70, 229, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.sendBtnSchedule:hover:not(:disabled) {
+  box-shadow:
+    0 20px 34px -16px rgba(79, 70, 229, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+@keyframes sendSweep {
+  0% { left: -45%; opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { left: 130%; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sendBtn,
+  .sendIcon {
+    transition: none;
+  }
+
+  .sendBtn:hover:not(:disabled) .sendSweep {
+    animation: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+}

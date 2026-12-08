@@ -1,0 +1,129 @@
+.page .hero {
+  background: linear-gradient(112deg, #1e2542 0%, #344061 55%, #335d6c 100%);
+}
+
+.heroAction {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #baded752;
+  border-radius: 12px;
+  background: #17284079;
+}
+
+.heroAction .newButton {
+  padding-inline: 15px;
+  border-color: #bfe8da;
+  color: #103d35;
+  background: #cbf1e4;
+}
+
+.heroAction .newButton:hover {
+  background: #e5fbf3;
+}
+
+.metric small {
+  display: block;
+  margin-top: 2px;
+  color: var(--voucher-muted);
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+
+.fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
+}
+
+.fields label,
+.fields :is(input, select),
+.filters label,
+.filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.budget {
+  padding: 11px 16px;
+  border-color: #d8e7e3;
+  background: #f8fcfb;
+}
+
+.budget summary {
+  color: var(--voucher-ink);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.budget summary span,
+.budget p {
+  color: var(--voucher-muted);
+  font-size: 0.77rem;
+}
+
+.budget summary span {
+  margin-left: 10px;
+}
+
+.budget p {
+  margin: 9px 0;
+}
+
+.budget :global(.ame-budget) > div:first-child {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.statusCounts {
+  margin-bottom: 10px;
+}
+
+.page .table th:nth-child(2) {
+  width: 21%;
+}
+
+.page .table th:last-child {
+  width: 23%;
+}
+
+.table .actionCell :global(.dpv-btnrow) {
+  margin: 0;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.actionCell :global(.ame-officeslot) {
+  flex-wrap: wrap;
+}
+
+.actionCell button {
+  white-space: normal;
+  text-align: left;
+}
+
+@container voucher-page (max-width: 830px) {
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .table .actionCell {
+    grid-column: 1 / -1;
+    padding-top: 7px;
+    border-top: 1px solid var(--voucher-border);
+  }
+}
+
+@container voucher-page (max-width: 550px) {
+  .heroAction {
+    padding: 7px;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metric small {
+    font-size: 0.64rem;
+  }
+}
