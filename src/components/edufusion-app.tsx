@@ -11,6 +11,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Download,
   Eye,
   Filter,
@@ -50,6 +51,7 @@ import {
   menuContainsPath,
   menuItems,
   type MenuItem,
+  pageForPath,
   PageSpec,
   Panel,
   portalNav,
@@ -1906,6 +1908,7 @@ function Logo({ compact = false }: { compact?: boolean }) {
 
 function Topbar({ query, setQuery, onMenu, onToggleRail, user }: { query: string; setQuery: (query: string) => void; onMenu: () => void; onToggleRail?: () => void; user?: SessionUserLike }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { campus, campuses, loading, select } = useCampus();
   // The bell shows this signed-in user's unread inbox count — never a global
   // broadcast total. Refreshed on the notifications-updated event so marking
@@ -1952,10 +1955,37 @@ function Topbar({ query, setQuery, onMenu, onToggleRail, user }: { query: string
     return () => { active = false; window.removeEventListener("notifications-updated", refresh); };
   }, []);
 
+  // Breadcrumb trail: the menu labels that lead to the open page.
+  const trail = useMemo(() => {
+    const walk = (items: MenuItem[]): string[] => {
+      for (const item of items) {
+        const hit = item.href === pathname || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+        if (hit) return [item.label];
+        const deeper = walk(item.children ?? []);
+        if (deeper.length) return [item.label, ...deeper];
+      }
+      return [];
+    };
+    const found = walk(menuItems);
+    if (found.length) return found;
+    // Not every route sits in the menu tree — fall back to the page title.
+    const page = pageForPath(pathname);
+    return page.title && page.title !== "Page Not Found" ? [page.title] : [];
+  }, [pathname]);
+
   return (
     <header className="topbar">
       <button className="icon-btn mobile-only" aria-label="Open navigation" onClick={onMenu}><Menu size={19} /></button>
       <button className="icon-btn rail-toggle desktop-only" aria-label="Toggle navigation" onClick={onToggleRail} type="button"><Menu size={19} /></button>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <span className="crumbRoot">EduFusion</span>
+        {trail.map((label) => (
+          <span className="crumbItem" key={label}>
+            <ChevronRight size={13} aria-hidden="true" />
+            {label}
+          </span>
+        ))}
+      </nav>
       <label className="search-field">
         <Search size={16} />
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search students, classes, fees, etc... (Ctrl+K)" />

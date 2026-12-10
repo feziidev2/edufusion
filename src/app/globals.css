@@ -7,7 +7,7 @@
   --muted: #4b5563;
   --border: #e5e7eb;
   --soft: #f3f4f6;
-  --app-bg: #eefbfc;
+  --app-bg: #eef1f5;
   --success: #10b981;
   --warning: #f59e0b;
   --error: #ef4444;
@@ -239,7 +239,7 @@ a {
   align-items: center;
   background: rgba(255, 255, 255, 0.88);
   border-bottom: 1px solid var(--border);
-  display: flex;
+  display: none;
   gap: 24px;
   justify-content: space-between;
   min-height: 74px;
@@ -306,23 +306,24 @@ a {
 }
 
 .logo.compact {
-  height: 28px;
-  width: 28px;
+  border-radius: 10px;
+  height: 34px;
+  width: 34px;
 }
 
 .app-shell {
   display: grid;
   grid-template-columns: 304px minmax(0, 1fr);
-  min-height: calc(100vh - 74px);
+  min-height: calc(100vh - 32px);
   padding: 16px;
 }
 
 .sidebar {
   align-self: stretch;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
+  background: #fff;
+  border: 1px solid #e9edf2;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 18px 40px -30px rgba(16, 24, 40, 0.45);
   display: flex;
   flex-direction: column;
   min-height: 100%;
@@ -331,22 +332,25 @@ a {
 
 .sidebar-head {
   align-items: center;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
   display: flex;
   gap: 10px;
-  min-height: 58px;
-  padding: 14px;
+  min-height: 0;
+  padding: 16px 16px 10px;
 }
 
 .sidebar-head strong {
-  font-size: 14px;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
-.sidebar-menu-search { padding: 10px 10px 0; }
-.sidebar-menu-search-field { align-items: center; background: #f8fbfc; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); display: flex; gap: 8px; min-height: 38px; padding: 0 10px; }
-.sidebar-menu-search-field:focus-within { background: #fff; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(8, 145, 137, .13); }
+.sidebar-menu-search { padding: 4px 14px 9px; }
+.sidebar-menu-search-field { align-items: center; background: #f4f6f8; border: 1px solid transparent; border-radius: 10px; color: var(--muted); display: flex; gap: 8px; min-height: 40px; padding: 0 12px; }
+.sidebar-menu-search-field:focus-within { background: #fff; border-color: #8fd3cc; box-shadow: 0 0 0 3px rgba(15, 118, 110, .12); }
 .sidebar-menu-search-field svg { flex: 0 0 auto; }
-.sidebar-menu-search-field input { background: transparent; border: 0; color: var(--navy); font: inherit; font-size: 12px; min-width: 0; outline: 0; width: 100%; }
+.sidebar-menu-search-field input { background: transparent; border: 0; color: var(--navy); font: inherit; font-size: 12.5px; min-width: 0; outline: 0; width: 100%; }
 .sidebar-menu-search-rail { display: none; }
 .nav-search-results { display: grid; gap: 4px; min-width: 0; }
 .nav-search-count { color: var(--muted); font-size: 11px; margin: 2px 8px 6px; }
@@ -363,13 +367,13 @@ a {
   align-content: start;
   display: grid;
   flex: 1 1 auto;
-  gap: 3px;
+  gap: 2px;
   min-height: 0;
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overflow-anchor: none;
-  padding: 10px;
+  padding: 4px 12px 10px;
   scrollbar-width: thin;
 }
 
@@ -381,20 +385,21 @@ a {
 
 .nav-item {
   align-items: center;
-  border-radius: 7px;
-  color: #1e293b;
+  border-radius: 11px;
+  color: #475467;
   display: flex;
-  font-size: 13.5px;
-  gap: 10px;
-  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 11px;
+  min-height: 38px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 8px 12px;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
 .nav-item:hover {
-  background: #ecfeff;
-  color: var(--primary-dark);
+  background: #f2f5f8;
+  color: #0f172a;
 }
 
 .nav-item:focus-visible {
@@ -403,8 +408,8 @@ a {
 }
 
 .nav-item.active {
-  background: linear-gradient(135deg, var(--primary-dark), var(--primary));
-  box-shadow: 0 2px 10px rgba(13, 116, 110, 0.28);
+  background: #0f172a;
+  box-shadow: 0 8px 16px -12px rgba(15, 23, 42, 0.85);
   color: white;
   font-weight: 700;
 }
@@ -475,8 +480,13 @@ button.nav-item {
 }
 
 .nav-group.open > .nav-item {
-  background: #ecfeff;
-  color: var(--primary-dark);
+  background: #f2f6f8;
+  color: #0f172a;
+}
+
+.nav-group.open > .nav-item.active {
+  background: #0f172a;
+  color: #fff;
 }
 
 .nav-group.open > .nav-item .nav-caret {
@@ -484,23 +494,24 @@ button.nav-item {
 }
 
 .nav-item.branch-active {
-  background: #ecfeff;
-  color: var(--primary-dark);
+  background: #f2f6f8;
+  color: #0f172a;
   font-weight: 700;
 }
 
 .nav-children {
-  border-left: 1px solid var(--border);
+  border-left: 1px solid #e9edf2;
   display: grid;
-  gap: 2px;
-  margin: 2px 0 4px 18px;
+  gap: 1px;
+  margin: 2px 0 6px 20px;
   padding-left: 2px;
 }
 
 .nav-children .nav-item {
+  border-radius: 9px;
   font-size: 12.5px;
-  min-height: 30px;
-  padding: 6px 10px;
+  min-height: 32px;
+  padding: 6px 12px;
 }
 
 .nav-children .nav-group > .nav-item {
@@ -514,11 +525,13 @@ button.nav-item {
 
 .sidebar-user {
   align-items: center;
-  border-top: 1px solid var(--border);
+  background: #f7f9fb;
+  border: 1px solid #eef1f5;
+  border-radius: 14px;
   display: flex;
   gap: 10px;
-  margin-top: auto;
-  padding: 12px;
+  margin: auto 12px 12px;
+  padding: 11px 12px;
 }
 
 .sidebar-user span,
@@ -571,28 +584,74 @@ button.nav-item {
 
 .topbar {
   align-items: center;
+  background: #fff;
+  border-color: #e9edf2;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
   display: flex;
-  gap: 12px;
-  min-height: 58px;
-  padding: 10px 14px;
+  gap: 10px;
+  min-height: 62px;
+  padding: 9px 12px;
+}
+
+/* Breadcrumb trail in the top bar — mirrors the app shell language. */
+.crumbs {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  flex: 0 1 auto;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.crumbRoot {
+  color: #334155;
+  flex: 0 0 auto;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.crumbItem {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+}
+
+.crumbItem svg { color: #b9c2cf; }
+
+@media (max-width: 900px) {
+  .crumbs { display: none; }
 }
 
 .search-field {
   align-items: center;
-  background: #f8fafc;
-  border: 1px solid var(--border);
-  border-radius: 7px;
+  background: #f4f6f8;
+  border: 1px solid transparent;
+  border-radius: 999px;
   display: flex;
   flex: 1;
   gap: 8px;
+  min-height: 40px;
   min-width: 140px;
-  padding: 8px 10px;
+  padding: 0 14px;
+}
+
+.search-field:focus-within {
+  background: #fff;
+  border-color: #8fd3cc;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 
 .search-field input {
   background: transparent;
   border: 0;
   color: var(--navy);
+  font-size: 13px;
   min-width: 0;
   outline: 0;
   width: 100%;
@@ -600,12 +659,15 @@ button.nav-item {
 
 .topbar-select {
   align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  display: flex;
+  background: #fff;
+  border: 1px solid #e3e8ee;
+  border-radius: 999px;
+  color: #334155;
   font-size: 12px;
+  font-weight: 650;
   gap: 8px;
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 0 13px;
   white-space: nowrap;
 }
 
@@ -638,17 +700,17 @@ button.nav-item {
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: 10px;
+  border-radius: 999px;
   cursor: pointer;
   display: flex;
   font: inherit;
   gap: 8px;
-  padding: 3px 6px 3px 3px;
+  padding: 4px 10px 4px 4px;
 }
 
 .top-user-button:hover,
 .top-user-button:focus-visible {
-  background: rgba(15, 118, 110, 0.08);
+  background: #f2f5f8;
   outline: none;
 }
 
@@ -675,8 +737,8 @@ button.nav-item {
 
 .user-menu {
   background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: 1px solid #e9edf2;
+  border-radius: 16px;
   box-shadow: 0 18px 40px -22px rgba(16, 24, 40, 0.45);
   min-width: 248px;
   padding: 12px;
@@ -775,6 +837,21 @@ button.nav-item {
   height: 34px;
   justify-content: center;
   width: 34px;
+}
+
+/* Top-bar icon buttons read as soft circular controls, like the reference shell. */
+.topbar .icon-btn {
+  background: #f4f6f8;
+  border-color: transparent;
+  border-radius: 50%;
+  color: #475467;
+  height: 38px;
+  width: 38px;
+}
+
+.topbar .icon-btn:hover {
+  background: #e9eef3;
+  color: #0f172a;
 }
 
 .page-head {
@@ -2952,7 +3029,7 @@ progress {
   /* Desktop: the viewport never scrolls as a page — the sidebar nav and the
      main area scroll independently inside the fixed-height shell. */
   .app-shell {
-    height: calc(100vh - 74px);
+    height: calc(100vh - 32px);
     min-height: 0;
     overflow: hidden;
   }
