@@ -1,23 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDownRight,
   ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
+  ClipboardList,
+  Copy,
   Download,
   FileText,
-  GraduationCap,
   IndianRupee,
   LayoutDashboard,
+  MoreHorizontal,
   RefreshCw,
   Search,
+  UserCheck,
   Users,
+  Wallet,
+  X,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import type { PageSpec } from "@/lib/data";
 import styles from "./dashboard-view.module.css";
-import base from "./exam-grades-particular-view.module.css";
-import tabulation from "./exam-tabulation-view.module.css";
 import shared from "./admission-workspace.module.css";
 
 type StudentRow = {
@@ -209,6 +223,8 @@ type DashboardData = {
 };
 
 const money = (value: number) => `Rs ${value.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+const moneyShort = (value: number) =>
+  value >= 100000 ? `₹${(value / 100000).toFixed(1)}L` : `₹${Math.round(value / 1000)}k`;
 const pct = (value: number | null) => (value === null ? "—" : `${value}%`);
 const initials = (name: string) =>
   name
@@ -246,6 +262,72 @@ const scoreTone = (percent: number | null) => {
   return styles.scoreFillLow;
 };
 
+/** Tiny inline line chart — no chart library weight for a 3-point trend. */
+function Sparkline({
+  id,
+  values,
+  tone = "up",
+}: {
+  id: string;
+  values: number[];
+  tone?: "up" | "down" | "flat";
+}) {
+  const points = values.filter((value) => Number.isFinite(value));
+  if (points.length < 2 || new Set(points).size < 2) return null;
+
+  const width = 132;
+  const height = 34;
+  const pad = 3;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const step = width / (points.length - 1);
+
+  const coords = points.map((value, index) => {
+    const x = pad + index * step;
+    const y = height - pad - ((value - min) / span) * (height - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const line = `M ${coords.join(" L ")}`;
+  const area = `${line} L ${width - pad},${height - pad} L ${pad},${height - pad} Z`;
+  const stroke = tone === "down" ? "#DC2626" : tone === "flat" ? "#94A3B8" : "#0F766E";
+
+  return (
+    <svg aria-hidden="true" className={styles.sparkline} viewBox={`0 0 ${width} ${height}`}>
+      <defs>
+        <linearGradient id={`spark-${id}`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.22" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill={`url(#spark-${id})`} />
+      <path d={line} fill="none" stroke={stroke} strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" />
+    </svg>
+  );
+}
+
+/** Recharts tooltip styled like the rest of the surface system. */
+function TrendTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: { value?: number; payload?: { payments?: number } }[];
+  label?: string | number;
+}) {
+  if (!active || !payload || !payload.length) return null;
+  const row = payload[0];
+  return (
+    <div className={styles.tooltip}>
+      <span>{label}</span>
+      <strong>{money(Number(row.value ?? 0))}</strong>
+      <small>{row.payload?.payments ?? 0} payment(s) posted</small>
+    </div>
+  );
+}
+
 export default function DashboardView({ page }: { page: PageSpec }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -255,6 +337,8 @@ export default function DashboardView({ page }: { page: PageSpec }) {
   const [classFilter, setClassFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [range, setRange] = useState<"day" | "week" | "month">("day");
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (announce = false) => {
     setLoading(true);
@@ -277,6 +361,23 @@ export default function DashboardView({ page }: { page: PageSpec }) {
     void load();
   }, [load]);
 
+  // Any menu closes on an outside click or on Escape.
+  useEffect(() => {
+    if (!openMenu) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpenMenu(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenu(null);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
+
   const classes = useMemo(
     () => Array.from(new Set((data?.students ?? []).map((s) => s.className).filter(Boolean))).sort(),
     [data],
@@ -295,6 +396,14 @@ export default function DashboardView({ page }: { page: PageSpec }) {
         .includes(needle);
     });
   }, [data, query, classFilter, statusFilter]);
+
+  const hasFilters = Boolean(query || classFilter || statusFilter);
+
+  const clearFilters = () => {
+    setQuery("");
+    setClassFilter("");
+    setStatusFilter("");
+  };
 
   const exportScorecard = () => {
     if (!data) return;
@@ -318,79 +427,76 @@ export default function DashboardView({ page }: { page: PageSpec }) {
     setNotice(`Scorecard exported — ${filteredStudents.length} student row(s).`);
   };
 
+  const copyText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(`${label} copied — ${value}`);
+    } catch {
+      setNotice(value);
+    }
+  };
+
   const m = data?.metrics;
-const restricted = Boolean(data?.restricted);
-const report = data?.attendanceReport ?? null;
+  const restricted = Boolean(data?.restricted);
+  const report = data?.attendanceReport ?? null;
+
+  const monthly = data?.fees.monthly ?? [];
+  const collectionSeries = monthly.map((row) => row.collected);
+  const attendanceSeries = (report?.ranges.month.points ?? [])
+    .map((point) => point.rate)
+    .filter((rate) => rate > 0);
+  const monthlyTotal = monthly.reduce((sum, row) => sum + row.collected, 0);
+
+  // Small roll-up used by the students KPI card.
+  const classBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const student of data?.students ?? []) {
+      const key = student.className || "Unassigned";
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+  }, [data]);
+
+  // The nearest task deadline powers the tasks KPI card.
+  const nextTask = useMemo(() => {
+    const dated = (data?.tasks ?? [])
+      .map((task) => ({ task, due: new Date(task.dueAt).getTime() }))
+      .filter((row) => Number.isFinite(row.due))
+      .sort((a, b) => a.due - b.due);
+    return dated[0]?.task ?? null;
+  }, [data]);
 
   return (
-    <section className={`${shared.page} ${base.workspace} ${tabulation.workspace} ${shared.workspaceFocus} ${styles.page}`}>
-      {/* ------------------------------------------------------------ hero */}
-      <header className={`${base.hero} ${tabulation.hero}`}>
-        <div className={base.heroCopy}>
-          <p className={base.eyebrow}>
-            <LayoutDashboard size={17} /> {page.module}
+    <section className={`${shared.page} ${styles.page}`}>
+      {/* ------------------------------------------------------- page head */}
+      <header className={styles.pageHead}>
+        <div className={styles.headCopy}>
+          <p className={styles.eyebrow}>
+            <LayoutDashboard size={14} aria-hidden="true" /> {page.module}
           </p>
-          <h1>{data ? `Welcome back, ${data.user.name.split(" ")[0]}!` : "School dashboard"}</h1>
-          <p>
+          <h1>{data ? `Welcome back, ${data.user.name.split(" ")[0]}` : "School dashboard"}</h1>
+          <p className={styles.headSub}>
             {m
-              ? data.restricted
-                ? `Your children's live record — ${m.totalStudents} student(s), ${money(m.feeOutstanding)} pending fees and ${m.pendingAdmissions} admission(s) waiting — all live from the database.`
-                : `${m.activeStudents} active student(s), ${money(m.feeOutstanding)} pending fees and ${m.pendingAdmissions} admission(s) waiting for review — all live from the database.`
+              ? restricted
+                ? `Your children's live record — ${m.totalStudents} student(s), ${money(m.feeOutstanding)} pending fees — straight from the database.`
+                : `${m.activeStudents} active student(s), ${money(m.feeOutstanding)} pending fees and ${m.pendingAdmissions} admission(s) waiting for review — live from the database.`
               : "Loading the live school snapshot…"}
           </p>
-          <div className={base.heroActions}>
-            <button className={base.heroPrimary} disabled={loading} onClick={() => void load(true)} type="button">
-              <RefreshCw size={15} className={loading ? shared.spin : undefined} /> {loading ? "Refreshing…" : "Refresh"}
-            </button>
-            <button className={`${base.secondary} ${tabulation.heroLink}`} disabled={!data} onClick={exportScorecard} type="button">
-              <Download size={15} /> Export scorecard
-            </button>
-            <Link className={`${base.secondary} ${tabulation.heroLink}`} href="/admissions/requests">
-              <FileText size={15} /> Admission requests
-            </Link>
-          </div>
         </div>
-        <div className={tabulation.art} aria-hidden="true">
-          <div>
-            <GraduationCap size={44} />
-          </div>
-          <span>
-            <Users size={25} />
-          </span>
+        <div className={styles.headActions}>
+          <button className={styles.btnGhost} disabled={loading} onClick={() => void load(true)} type="button">
+            <RefreshCw size={15} className={loading ? shared.spin : undefined} /> {loading ? "Refreshing…" : "Refresh"}
+          </button>
+          <button className={styles.btnGhost} disabled={!data} onClick={exportScorecard} type="button">
+            <Download size={15} /> Export scorecard
+          </button>
+          <Link className={styles.btnPrimary} href="/admissions/requests">
+            <FileText size={15} /> Admission requests
+          </Link>
         </div>
       </header>
-
-      {/* --------------------------------------------------------- metrics */}
-      <div className={tabulation.metrics} aria-label="School summary">
-        <div>
-          <span><Users size={17} aria-hidden="true" /></span>
-          <div>
-            <small>{data?.restricted ? "Children" : "Active students"}</small>
-            <strong>{m ? (data?.restricted ? m.totalStudents : m.activeStudents) : "—"}</strong>
-          </div>
-        </div>
-        <div>
-          <span><CheckCircle2 size={17} aria-hidden="true" /></span>
-          <div>
-            <small>Attendance today</small>
-            <strong>{m ? pct(m.attendancePercent) : "—"}</strong>
-          </div>
-        </div>
-        <div>
-          <span><IndianRupee size={17} aria-hidden="true" /></span>
-          <div>
-            <small>Pending fees</small>
-            <strong>{m ? money(m.feeOutstanding) : "—"}</strong>
-          </div>
-        </div>
-        <div>
-          <span><FileText size={17} aria-hidden="true" /></span>
-          <div>
-            <small>Open tasks</small>
-            <strong>{m ? m.openTasks : "—"}</strong>
-          </div>
-        </div>
-      </div>
 
       {/* --------------------------------------------------------- notices */}
       {error ? (
@@ -406,443 +512,652 @@ const report = data?.attendanceReport ?? null;
         </div>
       ) : null}
 
+      {/* ----------------------------------------------------- loading state */}
       {loading && !data ? (
-        <div className={shared.skeleton} aria-hidden="true"><i /><i /><i /></div>
+        <div className={styles.bento} aria-busy="true" aria-label="Loading dashboard">
+          {[5, 3, 2, 2, 8, 4, 12].map((span, index) => (
+            <div className={`${styles.card} ${styles.skeletonCard} ${styles[`c${span}`]}`} key={`${span}-${index}`}>
+              <span className={styles.skeletonLine} style={{ width: "42%" }} />
+              <span className={styles.skeletonLine} style={{ height: 30, width: "62%" }} />
+              <span className={styles.skeletonLine} style={{ width: "78%" }} />
+            </div>
+          ))}
+        </div>
       ) : null}
 
       {data && m ? (
-        <>
-        <div className={styles.split}>
-          {/* ============================== LEFT: student scorecard + fees */}
-          <div className={styles.stack}>
-            {/* ------------------------------------------ 01 scorecard */}
-            <section className={shared.panel} id="dash-students">
-              <div className={shared.panelHead}>
-                <div className={shared.panelTitle}>
-                  <span className={shared.step}>01</span>
-                  <div>
-                    <h2>Student scorecard — every student</h2>
-                    <p>Live scores, attendance and fee balance per student. A dash means nothing is recorded yet — never a fake zero.</p>
-                  </div>
-                </div>
-                <span className={shared.count}>{filteredStudents.length} of {data.students.length} student(s)</span>
+        <div className={styles.bento}>
+          {/* ============================================ 01 money overview */}
+          <section className={`${styles.card} ${styles.kpi} ${styles.cFee} ${styles.lift}`}>
+            <div className={styles.cardHead}>
+              <div>
+                <p className={styles.cardLabel}>Fee position</p>
+                <h2 className={styles.cardTitle}>Outstanding across the school</h2>
               </div>
+              <span className={styles.iconTile}><Wallet size={16} aria-hidden="true" /></span>
+            </div>
 
-              <div className={shared.controls}>
-                <label className={`${shared.field} ${shared.search}`}>
-                  <Search size={15} aria-hidden="true" />
-                  <input
-                    aria-label="Search students"
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search name, admission no, class…"
-                    value={query}
-                  />
-                </label>
-                <label className={shared.field}>
-                  <span>Class</span>
-                  <select className={shared.select} onChange={(e) => setClassFilter(e.target.value)} value={classFilter}>
-                    <option value="">All Classes</option>
-                    {classes.map((name) => <option key={name}>{name}</option>)}
-                  </select>
-                </label>
-                <label className={shared.field}>
-                  <span>Status</span>
-                  <select className={shared.select} onChange={(e) => setStatusFilter(e.target.value)} value={statusFilter}>
-                    <option value="">All Statuses</option>
-                    {Array.from(new Set(data.students.map((s) => s.status).filter(Boolean))).map((status) => (
-                      <option key={status}>{status}</option>
-                    ))}
-                  </select>
-                </label>
-                {query || classFilter || statusFilter ? (
-                  <button className={shared.btn} onClick={() => { setQuery(""); setClassFilter(""); setStatusFilter(""); }} type="button">
-                    Clear filters
-                  </button>
-                ) : null}
+            <p className={styles.bigValue}>{money(m.feeOutstanding)}</p>
+
+            <div className={styles.trendRow}>
+              <span className={styles.trendBadge} data-tone={m.collectionRate >= 80 ? "up" : "down"}>
+                {m.collectionRate >= 80 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+                {m.collectionRate}% collected
+              </span>
+              <span className={styles.mutedText}>{m.overdueInvoices} overdue invoice(s)</span>
+            </div>
+
+            <Sparkline id="fees" values={collectionSeries} tone={m.collectionRate >= 80 ? "up" : "down"} />
+
+            <dl className={styles.miniStats}>
+              <div>
+                <dt>Billed</dt>
+                <dd>{money(m.feeBilled)}</dd>
               </div>
-
-              <div className={styles.chipRow} style={{ marginTop: 10 }}>
-                <span className={styles.chip}>Scored <b>{m.scoredStudents}</b></span>
-                <span className={styles.chip}>Average score <b>{m.averageScore === null ? "Not recorded" : `${m.averageScore}%`}</b></span>
-                <span className={styles.chip}>Exams <b>{m.exams}</b></span>
-                <span className={styles.chip}>Published <b>{m.publishedExams}</b></span>
+              <div>
+                <dt>Collected</dt>
+                <dd>{money(m.feeCollected)}</dd>
               </div>
+              <div>
+                <dt>Open invoices</dt>
+                <dd>{m.openInvoices}</dd>
+              </div>
+            </dl>
 
-              {filteredStudents.length ? (
-                <div className={`${shared.tableWrap} ${styles.tableWrap}`} style={{ marginTop: 11 }}>
-                  <table className={shared.table}>
-                    <thead>
-                      <tr>
-                        <th scope="col">Student</th>
-                        <th scope="col">Class</th>
-                        <th scope="col">Score</th>
-                        <th scope="col">Attendance</th>
-                        <th scope="col">Fees</th>
-                        <th scope="col">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredStudents.map((student) => (
-                        <tr key={student.id}>
-                          <td>
-                            <div className={shared.who}>
-                              <span className={shared.avatar}>{initials(student.name)}</span>
-                              <span>
-                                <strong>{student.name}</strong>
-                                <small><span className={shared.mono}>{student.admissionNo}</span>{student.guardianMobile ? ` · ${student.guardianMobile}` : ""}</small>
-                              </span>
-                            </div>
-                          </td>
-                          <td>
-                            <div className={shared.cellStack}>
-                              <strong>{student.className || "—"}</strong>
-                              <small>{student.section ? `Section ${student.section}` : "No section"}</small>
-                            </div>
-                          </td>
-                          <td>
-                            {student.scorePercent === null ? (
-                              <span className={shared.tagWarn}>No marks yet</span>
-                            ) : (
-                              <div className={styles.scoreCell}>
-                                <div className={styles.scoreTop}>
-                                  <strong>{student.score} / {student.maxScore}</strong>
-                                  <small>{student.scorePercent}%</small>
-                                </div>
-                                <div className={styles.scoreTrack}>
-                                  <span className={`${styles.scoreFill} ${scoreTone(student.scorePercent)}`} style={{ width: `${Math.min(100, Math.max(2, student.scorePercent))}%` }} />
-                                </div>
-                                <small style={{ color: "var(--muted)", fontSize: 11 }}>
-                                  {student.grade ? <span className={styles.gradeChip}>{student.grade}</span> : null} {student.scoreLabel}
-                                </small>
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            {student.attendancePercent === null ? (
-                              <span className={shared.tagSlate}>Not marked</span>
-                            ) : (
-                              <div className={shared.cellStack}>
-                                <strong>{student.attendancePercent}%</strong>
-                                <small>{student.attendanceMarked} record(s){student.absent ? ` · ${student.absent} absent` : ""}</small>
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <div className={shared.cellStack}>
-                              <strong>{money(student.feeBalance)}</strong>
-                              <small>of {money(student.feeBilled)} billed</small>
-                            </div>
-                          </td>
-                          <td>
-                            <div className={styles.chipRow}>
-                              <span className={`${shared.tag} ${admissionTone(student.status)}`}>{student.status}</span>
-                              {student.feeBalance > 0 ? (
-                                <span className={`${shared.tag} ${feeTone(student.feeBalance, student.feeOverdue)}`}>
-                                  {student.feeOverdue ? "Overdue" : "Due"}
-                                </span>
-                              ) : null}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+            <div className={styles.cardFoot}>
+              <Link href={restricted ? "/portal" : "/finance"}>
+                {restricted ? "View fees" : "Fee ledger"} <ArrowRight size={14} />
+              </Link>
+            </div>
+          </section>
+
+          {/* =============================================== 02 active students */}
+          <section className={`${styles.card} ${styles.kpi} ${styles.cStudents} ${styles.lift}`}>
+            <div className={styles.cardHead}>
+              <div>
+                <p className={styles.cardLabel}>{restricted ? "Children" : "Active students"}</p>
+                <h2 className={styles.cardTitle}>{restricted ? "Linked students" : "Enrolled roll"}</h2>
+              </div>
+              <span className={styles.iconTile}><Users size={16} aria-hidden="true" /></span>
+            </div>
+            <p className={styles.bigValue}>{restricted ? m.totalStudents : m.activeStudents}</p>
+            <div className={styles.trendRow}>
+              {m.newThisMonth > 0 ? (
+                <span className={styles.trendBadge} data-tone="up">
+                  <ArrowUpRight size={13} /> {m.newThisMonth} new
+                </span>
               ) : (
-                <div className={shared.state}>
-                  <span className={shared.stateIcon}><Search size={22} /></span>
-                  <h3>No student matches this filter</h3>
-                  <p>Clear the search or pick another class to see the rest of the roll.</p>
+                <span className={styles.trendBadge} data-tone="flat">No new admissions</span>
+              )}
+              <span className={styles.mutedText}>{m.totalStudents} total</span>
+            </div>
+            {classBreakdown.length ? (
+              <ul className={styles.breakdown}>
+                {classBreakdown.map(([name, count]) => (
+                  <li key={name}>
+                    <span>{name}</span>
+                    <b>{count}</b>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className={styles.cardFoot}>
+              <Link href={restricted ? "/portal" : "/students"}>
+                {restricted ? "Open portal" : "All students"} <ArrowRight size={14} />
+              </Link>
+            </div>
+          </section>
+
+          {/* ================================================ 03 attendance */}
+          <section className={`${styles.card} ${styles.kpi} ${styles.cAttendance} ${styles.lift}`}>
+            <div className={styles.cardHead}>
+              <div>
+                <p className={styles.cardLabel}>Attendance</p>
+                <h2 className={styles.cardTitle}>Today</h2>
+              </div>
+              <span className={styles.iconTile}><UserCheck size={16} aria-hidden="true" /></span>
+            </div>
+            <p className={styles.bigValue}>{pct(m.attendancePercent)}</p>
+            <div className={styles.trendRow}>
+              <span className={styles.trendBadge} data-tone={m.attendancePercent === null ? "flat" : "up"}>
+                {m.attendancePercent === null ? "Not marked" : <><CheckCircle2 size={13} /> Live</>}
+              </span>
+              <span className={styles.mutedText}>{m.attendanceMarked} record(s)</span>
+            </div>
+            <p className={styles.kpiNote}>
+              {m.lastMarkedDate ? `Last marked ${m.lastMarkedDate}` : "No register marked yet."}
+            </p>
+            <Sparkline id="attendance" values={attendanceSeries} tone="up" />
+            <div className={styles.cardFoot}>
+              <Link href={restricted ? "/portal" : "/attendance"}>
+                {restricted ? "See attendance" : "Open register"} <ArrowRight size={14} />
+              </Link>
+            </div>
+          </section>
+
+          {/* =================================================== 04 open tasks */}
+          <section className={`${styles.card} ${styles.kpi} ${styles.cTasks} ${styles.lift}`}>
+            <div className={styles.cardHead}>
+              <div>
+                <p className={styles.cardLabel}>Tasks</p>
+                <h2 className={styles.cardTitle}>Open</h2>
+              </div>
+              <span className={styles.iconTile}><ClipboardList size={16} aria-hidden="true" /></span>
+            </div>
+            <p className={styles.bigValue}>{m.openTasks}</p>
+            <div className={styles.trendRow}>
+              <span className={styles.trendBadge} data-tone={m.overdueTasks > 0 ? "down" : "up"}>
+                {m.overdueTasks > 0 ? <ArrowDownRight size={13} /> : <ArrowUpRight size={13} />}
+                {m.overdueTasks > 0 ? `${m.overdueTasks} overdue` : "On schedule"}
+              </span>
+              <span className={styles.mutedText}>{m.pendingLeaves} leave(s)</span>
+            </div>
+            <p className={styles.kpiNote}>
+              {nextTask ? `Next due ${stamp(nextTask.dueAt)}` : "Nothing scheduled."}
+            </p>
+            {data.tasks.length ? (
+              <ul className={styles.list}>
+                {data.tasks.slice(0, 3).map((task) => (
+                  <li key={task.id}>
+                    <span className={styles.listMain}>
+                      <strong>{task.title}</strong>
+                      <small className={styles.nowrap}>Due {stamp(task.dueAt)}</small>
+                    </span>
+                    <span className={`${shared.tag} ${task.priority === "Urgent" || task.priority === "High" ? shared.tagBad : task.priority === "Medium" ? shared.tagWarn : shared.tagSlate}`}>
+                      {task.priority}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className={styles.cardFoot}>
+              <Link href={restricted ? "/portal" : "/task-management"}>
+                {restricted ? "Open portal" : "Task board"} <ArrowRight size={14} />
+              </Link>
+            </div>
+          </section>
+
+          {/* ============================================ 05 collection trend */}
+          <section className={`${styles.card} ${styles.cChart}`}>
+            <div className={styles.cardHead}>
+              <div>
+                <p className={styles.cardLabel}>Cash flow</p>
+                <h2 className={styles.cardTitle}>Collection trend</h2>
+              </div>
+              <div className={styles.headStat}>
+                <span>Collected in total</span>
+                <strong>{money(monthlyTotal)}</strong>
+              </div>
+            </div>
+
+            {monthly.length ? (
+              <div className={styles.chartBox}>
+                <ResponsiveContainer height={216} width="100%">
+                  <AreaChart data={monthly} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
+                    <defs>
+                      <linearGradient id="collectionFill" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stopColor="#0F766E" stopOpacity={0.24} />
+                        <stop offset="100%" stopColor="#0F766E" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="#EEF2F7" vertical={false} />
+                    <XAxis
+                      axisLine={false}
+                      dataKey="month"
+                      dy={8}
+                      tick={{ fill: "#94A3B8", fontSize: 11 }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      axisLine={false}
+                      tick={{ fill: "#94A3B8", fontSize: 11 }}
+                      tickFormatter={(value: number) => moneyShort(Number(value))}
+                      tickLine={false}
+                      width={58}
+                    />
+                    <Tooltip content={<TrendTooltip />} cursor={{ stroke: "#CBD5E1", strokeDasharray: "4 4" }} />
+                    <Area
+                      activeDot={{ r: 4, stroke: "#fff", strokeWidth: 2 }}
+                      dataKey="collected"
+                      dot={false}
+                      fill="url(#collectionFill)"
+                      stroke="#0F766E"
+                      strokeWidth={2}
+                      type="monotone"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className={styles.empty}>
+                <span className={styles.emptyIcon}><Wallet size={20} /></span>
+                <h3>No payments posted yet</h3>
+                <p>Once a payment is posted the monthly collection curve appears here.</p>
+              </div>
+            )}
+          </section>
+
+          {/* ============================================ 06 admission pipeline */}
+          {restricted ? null : (
+            <section className={`${styles.card} ${styles.cPipeline}`}>
+              <div className={styles.cardHead}>
+                <div>
+                  <p className={styles.cardLabel}>Admissions</p>
+                  <h2 className={styles.cardTitle}>Pipeline</h2>
+                </div>
+                <span className={styles.pillCounter}>{m.pendingAdmissions + m.pendingRequests} pending</span>
+              </div>
+
+              <div className={styles.pillRow}>
+                {data.admissions.counts.map((row) => (
+                  <span className={styles.pill} key={row.status}>
+                    {row.status} <b>{row.count}</b>
+                  </span>
+                ))}
+                {data.admissions.requests.map((row) => (
+                  <span className={styles.pill} key={`req-${row.status}`}>
+                    {row.status} <b>{row.count}</b>
+                  </span>
+                ))}
+              </div>
+
+              {data.admissions.recent.length ? (
+                <>
+                  <ul className={styles.list}>
+                    {data.admissions.recent.slice(0, 4).map((row) => (
+                      <li key={row.id}>
+                        <span className={styles.listAvatar}>{initials(row.name || "?")}</span>
+                        <span className={styles.listMain}>
+                          <strong>{row.name || "Unnamed application"}</strong>
+                          <small>
+                            {row.className || "—"} · <span className={shared.mono}>{row.applicationNo}</span>
+                          </small>
+                        </span>
+                        <span className={`${shared.tag} ${admissionTone(row.status)}`}>{row.status}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className={styles.cardFoot}>
+                    <Link href="/admissions/requests">
+                      All admission requests <ArrowRight size={14} />
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <div className={styles.empty}>
+                  <span className={styles.emptyIcon}><FileText size={20} /></span>
+                  <h3>No applications yet</h3>
+                  <p>New admission files land here the moment they are submitted.</p>
                 </div>
               )}
             </section>
+          )}
 
-            {/* --------------------------------------------- 02 fee dues */}
-            <section className={shared.panel} id="dash-fees">
-              <div className={shared.panelHead}>
-                <div className={shared.panelTitle}>
-                  <span className={shared.step}>02</span>
-                  <div>
-                    <h2>Fee collection &amp; dues</h2>
-                    <p>Billed against collected, open invoices and the students carrying a balance right now.</p>
+          {/* ================================================= 07 fee ledger */}
+          <section className={`${styles.card} ${styles.cLedger}`}>
+            <div className={styles.cardHead}>
+              <div>
+                <p className={styles.cardLabel}>Ledger</p>
+                <h2 className={styles.cardTitle}>Dues and recent payments</h2>
+              </div>
+              <span className={styles.pillCounter}>{data.fees.openCount} open invoice(s)</span>
+            </div>
+
+            <div className={styles.splitGrid}>
+              <div>
+                <h3 className={styles.subHead}>Top dues</h3>
+                {data.fees.defaulters.length ? (
+                  <ul className={styles.list}>
+                    {data.fees.defaulters.slice(0, 6).map((row) => (
+                      <li key={row.invoiceNo}>
+                        <span className={styles.listMain}>
+                          <strong>{row.name || "—"}</strong>
+                          <small>
+                            {row.className || "No class"} · <span className={shared.mono}>{row.invoiceNo}</span>
+                          </small>
+                        </span>
+                        <span className={styles.amount}>{money(row.balance)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className={styles.empty}>
+                    <span className={styles.emptyIcon}><CheckCircle2 size={20} /></span>
+                    <h3>Everything is collected</h3>
+                    <p>Every issued invoice is fully paid — no balance is outstanding.</p>
                   </div>
-                </div>
-                <span className={shared.count}>{data.fees.openCount} open invoice(s)</span>
+                )}
               </div>
 
-              <div className={shared.metrics5}>
+              <div>
+                <h3 className={styles.subHead}>Recent payments</h3>
+                {data.fees.recentPayments.length ? (
+                  <ul className={styles.list}>
+                    {data.fees.recentPayments.slice(0, 6).map((row) => (
+                      <li key={row.id}>
+                        <span className={styles.listMain}>
+                          <strong>{money(row.amount)}</strong>
+                          <small className={styles.nowrap}>{stamp(row.receivedAt)} · {row.method}</small>
+                        </span>
+                        <span className={styles.listMain}>
+                          <strong>{row.studentName || row.invoiceNo || "—"}</strong>
+                          <small>
+                            <span className={`${shared.tag} ${row.status === "Posted" ? shared.tagOk : shared.tagWarn}`}>{row.status}</span>
+                          </small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className={styles.empty}>
+                    <span className={styles.emptyIcon}><IndianRupee size={20} /></span>
+                    <h3>No payment received</h3>
+                    <p>Posted payments show up here with the method and student.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* ============================================ 08 school operations */}
+          {restricted ? null : (
+            <section className={`${styles.card} ${styles.cOps}`}>
+              <div className={styles.cardHead}>
                 <div>
-                  <span><IndianRupee size={17} aria-hidden="true" /></span>
-                  <div><small>Billed</small><strong>{money(data.fees.billed)}</strong></div>
+                  <p className={styles.cardLabel}>Operations</p>
+                  <h2 className={styles.cardTitle}>School pulse</h2>
                 </div>
-                <div>
-                  <span><CheckCircle2 size={17} aria-hidden="true" /></span>
-                  <div><small>Collected</small><strong>{money(data.fees.collected)}</strong></div>
-                </div>
-                <div>
-                  <span><FileText size={17} aria-hidden="true" /></span>
-                  <div><small>Outstanding</small><strong>{money(data.fees.outstanding)}</strong></div>
-                </div>
-                <div>
-                  <span><Users size={17} aria-hidden="true" /></span>
-                  <div><small>Overdue</small><strong>{data.fees.overdueCount}</strong></div>
-                </div>
-                <div>
-                  <span><IndianRupee size={17} aria-hidden="true" /></span>
-                  <div><small>Collection</small><strong>{data.fees.collectionRate}%</strong></div>
-                </div>
+                <span className={styles.pillCounter}>{m.openTasks} open task(s)</span>
               </div>
 
-              <div className={styles.split} style={{ marginTop: 12 }}>
+              <dl className={styles.statGrid}>
                 <div>
-                  <h3 style={{ margin: "0 0 8px", fontSize: 13.5 }}>Top dues</h3>
-                  {data.fees.defaulters.length ? (
-                    <div className={styles.miniWrap}>
-                      <table className={styles.mini}>
-                        <thead>
-                          <tr><th>Student</th><th className={styles.num}>Balance</th></tr>
-                        </thead>
-                        <tbody>
-                          {data.fees.defaulters.slice(0, 8).map((row) => (
-                            <tr key={row.invoiceNo}>
-                              <td>
-                                <strong>{row.name || "—"}</strong>
-                                <br />
-                                <small style={{ color: "var(--muted)" }}>
-                                  {row.className || "No class"} · <span className={shared.mono}>{row.invoiceNo}</span>
-                                </small>
-                              </td>
-                              <td className={styles.num}><strong>{money(row.balance)}</strong></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className={shared.note}>
-                      Every issued invoice is fully paid — there is no outstanding balance right now.
-                    </div>
-                  )}
+                  <dt>Classes</dt>
+                  <dd>{m.classes}</dd>
                 </div>
                 <div>
-                  <h3 style={{ margin: "0 0 8px", fontSize: 13.5 }}>Recent payments</h3>
-                  {data.fees.recentPayments.length ? (
-                    <div className={styles.miniWrap}>
-                      <table className={styles.mini}>
-                        <thead>
-                          <tr><th>Payment</th><th>Student</th></tr>
-                        </thead>
-                        <tbody>
-                          {data.fees.recentPayments.slice(0, 8).map((row) => (
-                            <tr key={row.id}>
-                              <td>
-                                <strong>{money(row.amount)}</strong>
-                                <br />
-                                <small style={{ color: "var(--muted)" }}>{stamp(row.receivedAt)} · {row.method}</small>
-                              </td>
-                              <td>
-                                {row.studentName || row.invoiceNo || "—"}
-                                <br />
-                                <span className={`${shared.tag} ${row.status === "Posted" ? shared.tagOk : shared.tagWarn}`}>{row.status}</span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className={shared.note}>No payment has been received yet.</div>
-                  )}
+                  <dt>Sections</dt>
+                  <dd>{m.sections}</dd>
                 </div>
-              </div>
+                <div>
+                  <dt>Subjects</dt>
+                  <dd>{m.subjects}</dd>
+                </div>
+                <div>
+                  <dt>Staff</dt>
+                  <dd>{m.staffActive}</dd>
+                </div>
+                <div>
+                  <dt>Pending leaves</dt>
+                  <dd>{m.pendingLeaves}</dd>
+                </div>
+                <div>
+                  <dt>Complaints</dt>
+                  <dd>{m.openComplaints}</dd>
+                </div>
+                <div>
+                  <dt>Overdue tasks</dt>
+                  <dd>{m.overdueTasks}</dd>
+                </div>
+                <div>
+                  <dt>Exams</dt>
+                  <dd>{m.exams}</dd>
+                </div>
+              </dl>
 
-              {data.fees.monthly.length ? (
+              {data.staff.recent.length ? (
                 <>
-                  <h3 style={{ margin: "14px 0 8px", fontSize: 13.5 }}>Collection by month</h3>
-                  <div className={styles.bars}>
-                    {data.fees.monthly.map((row) => {
-                      const max = Math.max(...data.fees.monthly.map((m2) => m2.collected), 1);
-                      return (
-                        <div className={styles.barRow} key={row.month}>
-                          <span>{row.month}</span>
-                          <div className={styles.barTrack}>
-                            <div className={styles.barFill} style={{ width: `${Math.round((row.collected / max) * 100)}%` }} />
-                          </div>
-                          <b>{money(row.collected)}</b>
-                        </div>
-                      );
-                    })}
+                  <h3 className={styles.subHead}>Staff on record</h3>
+                  <div className={styles.pillRow}>
+                    {data.staff.recent.map((person) => (
+                      <span className={styles.pill} key={person.id}>
+                        {person.name || "Unnamed"} <b>{person.designation || person.employeeId || "—"}</b>
+                      </span>
+                    ))}
                   </div>
                 </>
               ) : null}
             </section>
-          </div>
+          )}
 
-          {/* ============================= RIGHT: admissions, operations */}
-          <div className={styles.stack}>
-            {/* ----------------------------------------- 03 admissions */}
-            {data.restricted ? null : (
-              <section className={shared.panel} id="dash-admissions">
-                <div className={shared.panelHead}>
-                  <div className={shared.panelTitle}>
-                    <span className={shared.step}>03</span>
-                    <div>
-                      <h2>Admission pipeline</h2>
-                      <p>Applications, requests and where every file currently sits.</p>
-                    </div>
+          {/* ============================================= 09 student scorecard */}
+          <section className={`${styles.card} ${styles.cWide}`} id="dash-students">
+            <div className={styles.cardHead}>
+              <div>
+                <p className={styles.cardLabel}>Students</p>
+                <h2 className={styles.cardTitle}>Scorecard — every student</h2>
+                <p className={styles.cardSub}>
+                  Live scores, attendance and fee balance per student. A dash means nothing is recorded yet — never a fake zero.
+                </p>
+              </div>
+              <div className={styles.headActions} ref={menuRef}>
+                <span className={styles.pillCounter}>{filteredStudents.length} of {data.students.length}</span>
+                <button
+                  aria-expanded={openMenu === "table"}
+                  aria-haspopup="menu"
+                  aria-label="Scorecard actions"
+                  className={styles.iconButton}
+                  onClick={() => setOpenMenu(openMenu === "table" ? null : "table")}
+                  type="button"
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {openMenu === "table" ? (
+                  <div className={styles.menu} role="menu">
+                    <button className={styles.menuItem} onClick={() => { setOpenMenu(null); exportScorecard(); }} role="menuitem" type="button">
+                      <Download size={14} /> Export scorecard (CSV)
+                    </button>
+                    <button className={styles.menuItem} onClick={() => { setOpenMenu(null); window.print(); }} role="menuitem" type="button">
+                      <FileText size={14} /> Print this view
+                    </button>
+                    <button className={styles.menuItem} disabled={!hasFilters} onClick={() => { setOpenMenu(null); clearFilters(); }} role="menuitem" type="button">
+                      <X size={14} /> Clear filters
+                    </button>
                   </div>
-                  <span className={shared.count}>{m.pendingAdmissions + m.pendingRequests} pending</span>
-                </div>
+                ) : null}
+              </div>
+            </div>
 
-                <div className={styles.chipRow}>
-                  {data.admissions.counts.map((row) => (
-                    <span className={styles.chip} key={row.status}>
-                      {row.status} <b>{row.count}</b>
-                    </span>
-                  ))}
-                  {data.admissions.requests.map((row) => (
-                    <span className={styles.chip} key={`req-${row.status}`}>
-                      Requests · {row.status} <b>{row.count}</b>
-                    </span>
-                  ))}
-                </div>
+            <div className={styles.toolbar}>
+              <label className={styles.searchField}>
+                <Search size={15} aria-hidden="true" />
+                <input
+                  aria-label="Search students"
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search name, admission no, class…"
+                  value={query}
+                />
+              </label>
 
-                {data.admissions.recent.length ? (
-                  <div className={styles.miniWrap} style={{ marginTop: 10 }}>
-                    <table className={styles.mini}>
-                      <thead>
-                        <tr><th>Application</th><th>Status</th></tr>
-                      </thead>
-                      <tbody>
-                        {data.admissions.recent.map((row) => (
-                          <tr key={row.id}>
-                            <td>
-                              <strong>{row.name || "Unnamed application"}</strong>
-                              <br />
-                              <small style={{ color: "var(--muted)" }}>
-                                {row.className || "—"} · <span className={shared.mono}>{row.applicationNo}</span>
+              <label className={styles.selectField}>
+                <span>Class</span>
+                <select onChange={(e) => setClassFilter(e.target.value)} value={classFilter}>
+                  <option value="">All classes</option>
+                  {classes.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+
+              <label className={styles.selectField}>
+                <span>Status</span>
+                <select onChange={(e) => setStatusFilter(e.target.value)} value={statusFilter}>
+                  <option value="">All statuses</option>
+                  {Array.from(new Set(data.students.map((s) => s.status).filter(Boolean))).map((status) => (
+                    <option key={status}>{status}</option>
+                  ))}
+                </select>
+              </label>
+
+              {hasFilters ? (
+                <button className={styles.btnGhost} onClick={clearFilters} type="button">
+                  Clear filters
+                </button>
+              ) : null}
+
+              <div className={styles.pillRow}>
+                <span className={styles.pill}>Scored <b>{m.scoredStudents}</b></span>
+                <span className={styles.pill}>Avg score <b>{m.averageScore === null ? "—" : `${m.averageScore}%`}</b></span>
+                <span className={styles.pill}>Exams <b>{m.exams}</b></span>
+                <span className={styles.pill}>Published <b>{m.publishedExams}</b></span>
+              </div>
+            </div>
+
+            {filteredStudents.length ? (
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Student</th>
+                      <th scope="col">Class</th>
+                      <th scope="col">Score</th>
+                      <th scope="col">Attendance</th>
+                      <th scope="col">Fees</th>
+                      <th scope="col">Status</th>
+                      <th scope="col"><span className={styles.srOnly}>Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredStudents.map((student) => (
+                      <tr key={student.id}>
+                        <td>
+                          <div className={styles.person}>
+                            <span className={styles.avatar}>{initials(student.name)}</span>
+                            <span className={styles.personText}>
+                              <strong>{student.name}</strong>
+                              <small>
+                                <span className={shared.mono}>{student.admissionNo}</span>
+                                {student.guardianMobile ? ` · ${student.guardianMobile}` : ""}
                               </small>
-                            </td>
-                            <td><span className={`${shared.tag} ${admissionTone(row.status)}`}>{row.status}</span></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className={shared.note}>No admission applications have been created yet.</div>
-                )}
-              </section>
-            )}
-
-            {/* ----------------------------------------- 05 school ops */}
-            {data.restricted ? null : (
-              <section className={shared.panel} id="dash-ops">
-                <div className={shared.panelHead}>
-                  <div className={shared.panelTitle}>
-                    <span className={shared.step}>04</span>
-                    <div>
-                      <h2>School operations</h2>
-                      <p>Inventory, workload and the people behind the numbers.</p>
-                    </div>
-                  </div>
-                  <span className={shared.count}>{m.openTasks} open task(s)</span>
-                </div>
-
-                <div className={styles.statList}>
-                  <div className={styles.statRow}>
-                    <span><strong>Classes &amp; sections</strong><small>Active classes with sections</small></span>
-                    <b>{m.classes} / {m.sections}</b>
-                  </div>
-                  <div className={styles.statRow}>
-                    <span><strong>Subjects</strong><small>Active subject catalog</small></span>
-                    <b>{m.subjects}</b>
-                  </div>
-                  <div className={styles.statRow}>
-                    <span><strong>Staff</strong><small>{m.staffOnLeave} on leave</small></span>
-                    <b>{m.staffActive}</b>
-                  </div>
-                  <div className={styles.statRow}>
-                    <span><strong>Pending leaves</strong><small>Awaiting approval</small></span>
-                    <b>{m.pendingLeaves}</b>
-                  </div>
-                  <div className={styles.statRow}>
-                    <span><strong>Open complaints</strong><small>Parent complaints unresolved</small></span>
-                    <b>{m.openComplaints}</b>
-                  </div>
-                  <div className={styles.statRow}>
-                    <span><strong>Overdue tasks</strong><small>Past the due date</small></span>
-                    <b>{m.overdueTasks}</b>
-                  </div>
-                </div>
-
-                {data.tasks.length ? (
-                  <>
-                    <h3 style={{ margin: "13px 0 8px", fontSize: 13.5 }}>Open tasks</h3>
-                    <div className={styles.miniWrap}>
-                      <table className={styles.mini}>
-                        <thead>
-                          <tr><th>Task</th><th>Due</th><th>Priority</th></tr>
-                        </thead>
-                        <tbody>
-                          {data.tasks.map((task) => (
-                            <tr key={task.id}>
-                              <td>
-                                <strong>{task.title}</strong>
-                                <br />
-                                <small style={{ color: "var(--muted)" }}><span className={shared.mono}>{task.taskNo}</span> · {task.status}</small>
-                              </td>
-                              <td>{stamp(task.dueAt)}</td>
-                              <td>
-                                <span className={`${shared.tag} ${task.priority === "Urgent" || task.priority === "High" ? shared.tagBad : task.priority === "Medium" ? shared.tagWarn : shared.tagSlate}`}>
-                                  {task.priority}
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className={styles.stackText}>
+                            <strong>{student.className || "—"}</strong>
+                            <small>{student.section ? `Section ${student.section}` : "No section"}</small>
+                          </div>
+                        </td>
+                        <td>
+                          {student.scorePercent === null ? (
+                            <span className={`${shared.tag} ${shared.tagWarn}`}>No marks yet</span>
+                          ) : (
+                            <div className={styles.scoreCell}>
+                              <div className={styles.scoreTop}>
+                                <strong>{student.score} / {student.maxScore}</strong>
+                                <small>{student.scorePercent}%</small>
+                              </div>
+                              <div className={styles.scoreTrack}>
+                                <span className={`${styles.scoreFill} ${scoreTone(student.scorePercent)}`} style={{ width: `${Math.min(100, Math.max(2, student.scorePercent))}%` }} />
+                              </div>
+                              <small className={styles.scoreNote}>
+                                {student.grade ? <span className={styles.gradeChip}>{student.grade}</span> : null} {student.scoreLabel}
+                              </small>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {student.attendancePercent === null ? (
+                            <span className={`${shared.tag} ${shared.tagSlate}`}>Not marked</span>
+                          ) : (
+                            <div className={styles.stackText}>
+                              <strong>{student.attendancePercent}%</strong>
+                              <small>{student.attendanceMarked} record(s){student.absent ? ` · ${student.absent} absent` : ""}</small>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div className={styles.stackText}>
+                            <strong>{money(student.feeBalance)}</strong>
+                            <small>of {money(student.feeBilled)} billed</small>
+                          </div>
+                        </td>
+                        <td>
+                          <div className={styles.pillRow}>
+                            <span className={`${shared.tag} ${admissionTone(student.status)}`}>{student.status}</span>
+                            {student.feeBalance > 0 ? (
+                              <span className={`${shared.tag} ${feeTone(student.feeBalance, student.feeOverdue)}`}>
+                                {student.feeOverdue ? "Overdue" : "Due"}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className={styles.rowActions}>
+                          <button
+                            aria-expanded={openMenu === `row-${student.id}`}
+                            aria-haspopup="menu"
+                            aria-label={`Actions for ${student.name}`}
+                            className={styles.iconButton}
+                            onClick={() => setOpenMenu(openMenu === `row-${student.id}` ? null : `row-${student.id}`)}
+                            type="button"
+                          >
+                            <MoreHorizontal size={16} />
+                          </button>
+                          {openMenu === `row-${student.id}` ? (
+                            <div className={styles.menu} role="menu">
+                              <button className={styles.menuItem} onClick={() => { setOpenMenu(null); void copyText(student.admissionNo, "Admission number"); }} role="menuitem" type="button">
+                                <Copy size={14} /> Copy admission no
+                              </button>
+                              <button className={styles.menuItem} disabled={!student.className} onClick={() => { setOpenMenu(null); setClassFilter(student.className); }} role="menuitem" type="button">
+                                <Users size={14} /> Filter by {student.className || "class"}
+                              </button>
+                              <Link className={styles.menuItem} href={restricted ? "/portal" : "/students/all"} onClick={() => setOpenMenu(null)} role="menuitem">
+                                <ArrowRight size={14} /> Open student list
+                              </Link>
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className={styles.empty}>
+                <span className={styles.emptyIcon}><Search size={20} /></span>
+                <h3>No students match these filters</h3>
+                <p>Try a different name, class or status — or clear the filters to see the whole roll.</p>
+                {hasFilters ? (
+                  <button className={styles.btnGhost} onClick={clearFilters} type="button">Clear filters</button>
                 ) : null}
-
-                {data.staff.recent.length ? (
-                  <>
-                    <h3 style={{ margin: "13px 0 8px", fontSize: 13.5 }}>Staff on record</h3>
-                    <div className={styles.chipRow}>
-                      {data.staff.recent.map((person) => (
-                        <span className={styles.chip} key={person.id}>
-                          {person.name || "Unnamed"} <b>{person.designation || person.employeeId || "—"}</b>
-                        </span>
-                      ))}
-                    </div>
-                  </>
-                ) : null}
-              </section>
+              </div>
             )}
-          </div>
-        </div>
+          </section>
 
-          {/* ---------------------------------------- 05 attendance report */}
+          {/* ================================================ 10 attendance */}
           {report ? (
-            <section className={shared.panel} id="dash-attendance">
-              <div className={shared.panelHead}>
-                <div className={shared.panelTitle}>
-                  <span className={shared.step}>05</span>
-                  <div>
-                    <h2>Attendance — today, day, week and month</h2>
-                    <p>
-                      Today&apos;s register for students and staff, plus the full attendance report across every range.
-                      {report.lastMarked ? ` Last register marked on ${report.lastMarked}.` : " No register has been marked yet."}
-                    </p>
-                  </div>
+            <section className={`${styles.card} ${styles.cWide}`} id="dash-attendance">
+              <div className={styles.cardHead}>
+                <div>
+                  <p className={styles.cardLabel}>Attendance</p>
+                  <h2 className={styles.cardTitle}>Today, day, week and month</h2>
+                  <p className={styles.cardSub}>
+                    Today&apos;s register for students and staff, plus the full report across every range.
+                    {report.lastMarked ? ` Last register marked on ${report.lastMarked}.` : " No register has been marked yet."}
+                  </p>
                 </div>
-                <Link className={`${shared.btn} ${shared.btnSmall} ${styles.attReportBtn}`} href="/manage-attendance/attendance-reports">
-                  All attendance report <ArrowRight size={14} />
-                </Link>
+                <div className={styles.headActions}>
+                  <div className={styles.segmented} role="tablist" aria-label="Attendance range">
+                    {(["day", "week", "month"] as const).map((key) => (
+                      <button
+                        aria-selected={range === key}
+                        className={range === key ? styles.segmentActive : undefined}
+                        key={key}
+                        onClick={() => setRange(key)}
+                        role="tab"
+                        type="button"
+                      >
+                        {key === "day" ? "Day" : key === "week" ? "Week" : "Month"}
+                      </button>
+                    ))}
+                  </div>
+                  {restricted ? null : (
+                    <Link className={styles.btnGhost} href="/manage-attendance/attendance-reports">
+                      Full report <ArrowRight size={14} />
+                    </Link>
+                  )}
+                </div>
               </div>
 
-              <div className={styles.attToday}>
+              <div className={styles.attStats}>
                 <div>
                   <span>Students today</span>
                   <strong>{report.today.student.marked} marked</strong>
@@ -852,14 +1167,14 @@ const report = data?.attendanceReport ?? null;
                   </small>
                 </div>
                 {restricted ? null : (
-                <div>
-                  <span>Staff today</span>
-                  <strong>{report.today.staff.marked} marked</strong>
-                  <small>
-                    {report.today.staff.present} present · {report.today.staff.absent} absent
-                    {report.today.staff.duty ? ` · ${report.today.staff.duty} on duty` : ""}
-                  </small>
-                </div>
+                  <div>
+                    <span>Staff today</span>
+                    <strong>{report.today.staff.marked} marked</strong>
+                    <small>
+                      {report.today.staff.present} present · {report.today.staff.absent} absent
+                      {report.today.staff.duty ? ` · ${report.today.staff.duty} on duty` : ""}
+                    </small>
+                  </div>
                 )}
                 <div>
                   <span>Attendance rate today</span>
@@ -870,30 +1185,18 @@ const report = data?.attendanceReport ?? null;
                       : "Mark the register to see live numbers"}
                   </small>
                 </div>
-              </div>
-
-              <div className={styles.attHead}>
-                <div className={styles.seg} role="tablist" aria-label="Attendance range">
-                  {(["day", "week", "month"] as const).map((key) => (
-                    <button
-                      aria-selected={range === key}
-                      className={range === key ? `${styles.segBtn} ${styles.segActive}` : styles.segBtn}
-                      key={key}
-                      onClick={() => setRange(key)}
-                      role="tab"
-                      type="button"
-                    >
-                      {key === "day" ? "Day" : key === "week" ? "Week" : "Month"}
-                    </button>
-                  ))}
-                </div>
-                <span className={styles.attMeta}>
-                  {report.ranges[range].label} · {report.ranges[range].totals.total.marked} record(s) · {report.ranges[range].totals.total.rate}% attendance
-                </span>
-              </div>
-
-              <div className={styles.attGrid}>
                 <div>
+                  <span>Range</span>
+                  <strong>{report.ranges[range].label}</strong>
+                  <small>
+                    {report.ranges[range].totals.total.marked} record(s) · {report.ranges[range].totals.total.rate}% attendance
+                  </small>
+                </div>
+              </div>
+
+              <div className={styles.splitGrid}>
+                <div>
+                  <h3 className={styles.subHead}>Daily breakdown</h3>
                   <div className={styles.attRows}>
                     {report.ranges[range].points.map((point) => (
                       <div className={styles.attRow} key={point.key}>
@@ -914,71 +1217,99 @@ const report = data?.attendanceReport ?? null;
                   </div>
                 </div>
 
-                <div className={styles.attCards}>
-                  <article className={styles.attCard}>
+                <div className={styles.splitGrid}>
+                  <article className={styles.subCard}>
                     <h3>Student attendance</h3>
                     <p>{report.ranges[range].totals.student.marked} record(s) in {report.ranges[range].label.toLowerCase()}</p>
-                    <dl className={styles.attCounts}>
-                      <div><dt>Present</dt><dd>{report.ranges[range].totals.student.present}</dd></div>
-                      <div><dt>Absent</dt><dd>{report.ranges[range].totals.student.absent}</dd></div>
-                      <div><dt>Leave</dt><dd>{report.ranges[range].totals.student.leave}</dd></div>
-                      <div><dt>Rate</dt><dd>{report.ranges[range].totals.student.rate}%</dd></div>
+                    <dl className={styles.miniStats}>
+                      <div>
+                        <dt>Present</dt>
+                        <dd>{report.ranges[range].totals.student.present}</dd>
+                      </div>
+                      <div>
+                        <dt>Absent</dt>
+                        <dd>{report.ranges[range].totals.student.absent}</dd>
+                      </div>
+                      <div>
+                        <dt>Leave</dt>
+                        <dd>{report.ranges[range].totals.student.leave}</dd>
+                      </div>
+                      <div>
+                        <dt>Rate</dt>
+                        <dd>{report.ranges[range].totals.student.rate}%</dd>
+                      </div>
                     </dl>
                     {report.today.student.records.length ? (
-                      <div className={styles.attRecords}>
-                        {report.today.student.records.slice(0, 5).map((record, index) => (
-                          <div className={styles.attRecord} key={`${record.code}-${index}`}>
-                            <strong>{record.name || "Unnamed"}</strong>
-                            <span>{record.className || "—"}</span>
+                      <ul className={styles.list}>
+                        {report.today.student.records.slice(0, 4).map((record, index) => (
+                          <li key={`${record.code}-${index}`}>
+                            <span className={styles.listMain}>
+                              <strong>{record.name || "Unnamed"}</strong>
+                              <small>{record.className || "—"}</small>
+                            </span>
                             <span className={`${shared.tag} ${record.status === "Present" ? shared.tagOk : record.status === "Absent" ? shared.tagBad : shared.tagWarn}`}>
                               {record.status}
                             </span>
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     ) : (
-                      <div className={styles.attNote}>No student register marked today</div>
+                      <p className={styles.mutedText}>No student register marked today.</p>
                     )}
-                    <Link href="/attendance">
+                    <Link className={styles.textLink} href={restricted ? "/portal" : "/attendance"}>
                       Open student attendance <ArrowRight size={13} />
                     </Link>
                   </article>
 
                   {restricted ? null : (
-                  <article className={styles.attCard}>
-                    <h3>Staff attendance</h3>
-                    <p>{report.ranges[range].totals.staff.marked} record(s) in {report.ranges[range].label.toLowerCase()}</p>
-                    <dl className={styles.attCounts}>
-                      <div><dt>Present</dt><dd>{report.ranges[range].totals.staff.present}</dd></div>
-                      <div><dt>Late</dt><dd>{report.ranges[range].totals.staff.late}</dd></div>
-                      <div><dt>Absent</dt><dd>{report.ranges[range].totals.staff.absent}</dd></div>
-                      <div><dt>Rate</dt><dd>{report.ranges[range].totals.staff.rate}%</dd></div>
-                    </dl>
-                    {report.today.staff.records.length ? (
-                      <div className={styles.attRecords}>
-                        {report.today.staff.records.slice(0, 5).map((record, index) => (
-                          <div className={styles.attRecord} key={`${record.code}-${index}`}>
-                            <strong>{record.name || "Unnamed"}</strong>
-                            <span>{record.departmentName || "—"}</span>
-                            <span className={`${shared.tag} ${record.status === "Present" ? shared.tagOk : record.status === "Absent" ? shared.tagBad : shared.tagWarn}`}>
-                              {record.status}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className={styles.attNote}>No staff register marked today</div>
-                    )}
-                    <Link href="/manage-attendance/staff-attendance">
-                      Open staff attendance <ArrowRight size={13} />
-                    </Link>
-                  </article>
+                    <article className={styles.subCard}>
+                      <h3>Staff attendance</h3>
+                      <p>{report.ranges[range].totals.staff.marked} record(s) in {report.ranges[range].label.toLowerCase()}</p>
+                      <dl className={styles.miniStats}>
+                        <div>
+                          <dt>Present</dt>
+                          <dd>{report.ranges[range].totals.staff.present}</dd>
+                        </div>
+                        <div>
+                          <dt>Late</dt>
+                          <dd>{report.ranges[range].totals.staff.late}</dd>
+                        </div>
+                        <div>
+                          <dt>Absent</dt>
+                          <dd>{report.ranges[range].totals.staff.absent}</dd>
+                        </div>
+                        <div>
+                          <dt>Rate</dt>
+                          <dd>{report.ranges[range].totals.staff.rate}%</dd>
+                        </div>
+                      </dl>
+                      {report.today.staff.records.length ? (
+                        <ul className={styles.list}>
+                          {report.today.staff.records.slice(0, 4).map((record, index) => (
+                            <li key={`${record.code}-${index}`}>
+                              <span className={styles.listMain}>
+                                <strong>{record.name || "Unnamed"}</strong>
+                                <small>{record.departmentName || "—"}</small>
+                              </span>
+                              <span className={`${shared.tag} ${record.status === "Present" ? shared.tagOk : record.status === "Absent" ? shared.tagBad : shared.tagWarn}`}>
+                                {record.status}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={styles.mutedText}>No staff register marked today.</p>
+                      )}
+                      <Link className={styles.textLink} href="/manage-attendance/staff-attendance">
+                        Open staff attendance <ArrowRight size={13} />
+                      </Link>
+                    </article>
                   )}
                 </div>
               </div>
             </section>
           ) : null}
-        </>
+        </div>
       ) : null}
     </section>
   );
