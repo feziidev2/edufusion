@@ -508,6 +508,239 @@ async function studentsView(staff: StaffRow | null, user: SessionUser, params: U
   };
 }
 
+/* Teacher remarks (mobile): queue + per-student detail over the same
+ * test_remarks / exam_remarks tables the web console uses. Scope is the
+ * teacher's own classes (class + any section); a teacher only ever sees
+ * their own remark as `mine`, other teachers' rows stay read-only peers. */
+
+type RemarkQueueItem = {
+  kind: "test" | "exam";
+  id: number;
+  name: string;
+  refNo: string;
+  className: string;
+  sectionName: string;
+  subjectName: string;
+  date: string;
+  status: string;
+  parentVisible: boolean;
+  studentsTotal: number;
+  mine: { draft: number; submitted: number; approved: number };
+  peers: number;
+};
+
+type StudentRemarkRow = {
+  studentId: number;
+  admissionNo: string;
+  name: string;
+  roll: string;
+  mine: {
+    classRemarks: string;
+    strengths: string;
+    improvements: string;
+    internalNotes: string;
+    status: string;
+    reviewNote: string;
+  } | null;
+  peers: { teacherName: string; subjectName: string; status: string }[];
+};
+
+/** Published-family statuses, as the web remarks routes turn parent visibility on. */
+const REMARK_PARENT_VISIBLE_STATUS = ["Published", "Locked"];
+
+const remarkSectionsOf = (row: Row) => text(row.section_names).split(",").map((value) => value.trim()).filter(Boolean);
+
+/** A test/exam is in scope when its class matches a taught class and any of its sections is taught. */
+function remarkInScope(classes: TeacherClass[], classNameRaw: string, sectionNames: string[]) {
+  const className = normalizeClass(classNameRaw);
+  return classes.some((entry) => entry.className === className && (!sectionNames.length || sectionNames.includes(entry.sectionName)));
+}
+
+/** Sections whose rosters make up a test/exam: its own sections, or the taught ones when none are named. */
+function remarkRosterSections(classes: TeacherClass[], classNameRaw: string, sectionNames: string[]) {
+  if (sectionNames.length) return sectionNames;
+  const className = normalizeClass(classNameRaw);
+  return classes.filter((entry) => entry.className === className).map((entry) => entry.sectionName);
+}
+
+async function remarksView(staff: StaffRow | null, user: SessionUser) {
+  const classes = await teacherClasses(staff, user);
+  const [tests, exams] = await Promise.all([
+    query<Row>(
+      `SELECT id, test_no, name, class_name, section_names, subject_name, assessment_date, status
+         FROM tests WHERE is_archived = 0 ORDER BY assessment_date DESC, id DESC LIMIT 200`,
+    ),
+    query<Row>(
+      `SELECT id, exam_no, name, class_name, section_names, subject_name, assessment_date, status
+         FROM exams WHERE is_archived = 0 ORDER BY assessment_date DESC, id DESC LIMIT 200`,
+    ),
+  ]);
+
+  const items: RemarkQueueItem[] = [];
+  const addItem = async (kind: "test" | "exam", row: Row) => {
+    const className = normalizeClass(text(row.class_name));
+    const sectionNames = remarkSectionsOf(row);
+    const seen = new Set<number>();
+    let studentsTotal = 0;
+    for (const sectionName of remarkRosterSections(classes, className, sectionNames)) {
+      for (const student of await rosterOf(className, sectionName)) {
+        if (!seen.has(student.id)) { seen.add(student.id); studentsTotal += 1; }
+      }
+    }
+    // One grouped count per source: my rows by status, every other
+    // teacher's rows as peers, and the approved total the web listing
+    // gates parent visibility on. A missing remark row simply counts 0.
+    const mine = { draft: 0, submitted: 0, approved: 0 };
+    let peers = 0;
+    let approvedTotal = 0;
+    try {
+      const countRows = await query<Row>(
+        kind === "test"
+          ? "SELECT status, entered_by_id, COUNT(*) AS n FROM test_remarks WHERE test_id = ? GROUP BY status, entered_by_id"
+          : "SELECT status, entered_by_id, COUNT(*) AS n FROM exam_remarks WHERE exam_id = ? GROUP BY status, entered_by_id",
+        [num(row.id)],
+      );
+      for (const countRow of countRows) {
+        const n = num(countRow.n);
+        const status = text(countRow.status);
+        if (status === "Approved") approvedTotal += n;
+        if (num(countRow.entered_by_id) === user.id) {
+          if (status === "Draft") mine.draft += n;
+          else if (status === "Submitted") mine.submitted += n;
+          else if (status === "Approved") mine.approved += n;
+        } else {
+          peers += n;
+        }
+      }
+    } catch { /* no remark rows yet for this source */ }
+    const status = text(row.status);
+    items.push({
+      kind,
+      id: num(row.id),
+      name: text(row.name),
+      refNo: text(kind === "test" ? row.test_no : row.exam_no),
+      className,
+      sectionName: sectionNames[0] || "",
+      subjectName: text(row.subject_name),
+      date: pktDay(row.assessment_date),
+      status,
+      // Web test listing: Published/Locked AND at least one approved
+      // remark. The exam remarks listing exposes no flag, but the parent
+      // results hub only shows exam remarks from a Published/Locked exam
+      // and only Approved rows, so the same gate applies to exams here.
+      parentVisible: REMARK_PARENT_VISIBLE_STATUS.includes(status) && approvedTotal > 0,
+      studentsTotal,
+      mine,
+      peers,
+    });
+  };
+  for (const row of tests) {
+    if (remarkInScope(classes, text(row.class_name), remarkSectionsOf(row))) await addItem("test", row);
+  }
+  for (const row of exams) {
+    if (remarkInScope(classes, text(row.class_name), remarkSectionsOf(row))) await addItem("exam", row);
+  }
+  items.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const toWriteOf = (item: RemarkQueueItem) =>
+    Math.max(0, item.studentsTotal - (item.mine.draft + item.mine.submitted + item.mine.approved));
+  return {
+    summary: {
+      toWrite: items.reduce((total, item) => total + toWriteOf(item), 0),
+      inReview: items.reduce((total, item) => total + item.mine.submitted, 0),
+      parentVisible: items.filter((item) => item.parentVisible).length,
+      total: items.length,
+    },
+    items,
+  };
+}
+
+async function remarkDetailView(staff: StaffRow | null, user: SessionUser, params: URLSearchParams) {
+  const kind = clean(params.get("kind"));
+  if (kind !== "test" && kind !== "exam") return json({ error: "Choose a valid remarks kind." }, 400);
+  const noun = kind === "test" ? "test" : "exam";
+  const id = num(params.get("id"));
+  if (!id) return json({ error: `That ${noun} no longer exists.` }, 404);
+  const classes = await teacherClasses(staff, user);
+  const [row] = await query<Row>(
+    kind === "test"
+      ? "SELECT id, test_no, name, class_name, section_names, subject_name, assessment_date, status FROM tests WHERE id = ? AND is_archived = 0 LIMIT 1"
+      : "SELECT id, exam_no, name, class_name, section_names, subject_name, assessment_date, status FROM exams WHERE id = ? AND is_archived = 0 LIMIT 1",
+    [id],
+  );
+  if (!row) return json({ error: `That ${noun} no longer exists.` }, 404);
+  const className = normalizeClass(text(row.class_name));
+  const sectionNames = remarkSectionsOf(row);
+  if (!remarkInScope(classes, className, sectionNames)) {
+    return json({ error: `This ${noun} is not for any class you teach.` }, 403);
+  }
+  const seen = new Set<number>();
+  const roster: RosterStudent[] = [];
+  for (const sectionName of remarkRosterSections(classes, className, sectionNames)) {
+    for (const student of await rosterOf(className, sectionName)) {
+      if (!seen.has(student.id)) { seen.add(student.id); roster.push(student); }
+    }
+  }
+  let remarkRows: Row[] = [];
+  try {
+    remarkRows = await query<Row>(
+      kind === "test"
+        ? "SELECT student_id, subject_name, class_remarks, strengths, improvements, status, entered_by, entered_by_id FROM test_remarks WHERE test_id = ? ORDER BY id"
+        : "SELECT student_id, class_remarks, strengths, improvements, internal_notes, status, entered_by, entered_by_id, review_note FROM exam_remarks WHERE exam_id = ? ORDER BY id",
+      [id],
+    );
+  } catch { remarkRows = []; }
+  const byStudent = new Map<number, Row[]>();
+  for (const remarkRow of remarkRows) {
+    const studentId = num(remarkRow.student_id);
+    const group = byStudent.get(studentId) || [];
+    group.push(remarkRow);
+    byStudent.set(studentId, group);
+  }
+  const subjectName = text(row.subject_name);
+  const status = text(row.status);
+  const students: StudentRemarkRow[] = roster.map((student) => {
+    const group = byStudent.get(student.id) || [];
+    const mineRow = group.find((entry) => num(entry.entered_by_id) === user.id) || null;
+    return {
+      studentId: student.id,
+      admissionNo: student.admissionNo,
+      name: student.name,
+      roll: student.roll,
+      mine: mineRow ? {
+        classRemarks: text(mineRow.class_remarks),
+        strengths: text(mineRow.strengths),
+        improvements: text(mineRow.improvements),
+        internalNotes: text(mineRow.internal_notes),
+        status: text(mineRow.status),
+        reviewNote: text(mineRow.review_note),
+      } : null,
+      peers: group
+        .filter((entry) => num(entry.entered_by_id) !== user.id)
+        .map((entry) => ({
+          teacherName: text(entry.entered_by),
+          subjectName: text(entry.subject_name) || subjectName,
+          status: text(entry.status),
+        })),
+    };
+  });
+  return json({
+    kind,
+    id: num(row.id),
+    name: text(row.name),
+    refNo: text(kind === "test" ? row.test_no : row.exam_no),
+    className,
+    sectionNames,
+    subjectName,
+    date: pktDay(row.assessment_date),
+    status,
+    // Web test detail: Published/Locked alone turns the flag on (the
+    // queue uses the stricter listing gate above). The exam detail
+    // route exposes no flag; the Published/Locked family is its gate.
+    parentVisible: REMARK_PARENT_VISIBLE_STATUS.includes(status),
+    students,
+  });
+}
+
 async function diaryView(staff: StaffRow | null, user: SessionUser) {
   const classes = await teacherClasses(staff, user);
   const subjects = await query<Row>("SELECT name FROM subjects WHERE status = 'Active' ORDER BY id");
@@ -1107,6 +1340,8 @@ async function readTeacher(request: Request) {
       case "students": return json(await studentsView(staff, user, params));
       case "diary": return json(await diaryView(staff, user));
       case "marks": return json(await marksView(staff, user, params));
+      case "remarks": return json(await remarksView(staff, user));
+      case "remark-detail": return await remarkDetailView(staff, user, params);
       case "plan": return json(await planView(staff, user));
       case "salary": return json(await salaryView(staff, user));
       default: return json({ error: "Choose a valid teacher view." }, 400);
