@@ -856,9 +856,16 @@ export default function LiveClassRoom({ code, kind = "class", role, name, studen
   const invitedStudents = requests.filter(
     (item) => item.requestType === "invite" && item.status === "Pending",
   );
-  // In a meeting every participant gets a tile, even before their camera is
-  // on — that is how a Zoom call looks.
-  const tileIds = interactive ? peers.map((peer) => peer.socketId) : videoPeers;
+  // A live class is a broadcast: the stage carries only the teacher who is
+  // running the class. Students, admins and other joiners never get a tile
+  // on it — they are listed and counted in the side panel instead. A meeting
+  // (call) is different: everybody is on camera there.
+  // If no peer carries the teacher role (an admin hosting the class), fall
+  // back to the first non-student stream so the stage is never empty.
+  const teacherTileId = interactive
+    ? null
+    : (videoPeers.find((peerId) => peers.find((item) => item.socketId === peerId)?.role === "teacher") ?? videoPeers[0]);
+  const tileIds = interactive ? peers.map((peer) => peer.socketId) : teacherTileId ? [teacherTileId] : [];
 
   return (
     <div className={styles.room}>
@@ -960,20 +967,7 @@ export default function LiveClassRoom({ code, kind = "class", role, name, studen
               );
             })}
 
-            {/* Students are viewers — they never publish a video. */}
-            {canManage && !interactive && studentPeers.length ? (
-              <div className={styles.tile}>
-                <div className={styles.tileEmpty}>
-                  <Users size={22} />
-                  <span>
-                    {studentPeers.length} student{studentPeers.length === 1 ? "" : "s"} watching
-                  </span>
-                  <small>{studentPeers.map((peer) => peer.name).join(", ")}</small>
-                </div>
-              </div>
-            ) : null}
-
-            {!canManage && !interactive && !videoPeers.length ? (
+            {!canManage && !interactive && !tileIds.length ? (
               <div className={styles.tile}>
                 <div className={styles.tileEmpty}>
                   <CirclePlay size={22} />

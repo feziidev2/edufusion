@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { corsPreflight, corsResponse } from "@/lib/cors";
 import { getSessionUser } from "@/lib/auth";
 import { campusFromCookie } from "@/lib/campus-scope";
 import { db } from "@/lib/db";
@@ -15,7 +16,16 @@ type Row = Record<string, unknown>;
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request) ?? new Response(null, { status: 405 });
+}
+
 export async function GET(request: Request) {
+  // The mobile app reads the room (history included) from its own origin.
+  return corsResponse(request, await roomInfo(request));
+}
+
+async function roomInfo(request: Request) {
   const params = new URL(request.url).searchParams;
   const code = (params.get("code") || "").trim().toUpperCase();
   if (!code) return json({ error: "Enter the class code." }, 400);

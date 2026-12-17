@@ -100,6 +100,32 @@ async function readPortal(request: Request) {
           exams: await portalExams(student),
         });
       }
+      if (view === "diary") {
+        const dayFmt = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Karachi" });
+        const dayText = (value: unknown) => (value instanceof Date ? dayFmt.format(value) : String(value || "").slice(0, 10));
+        const rows = await query<Row>(
+          "SELECT diary_no, diary_date, subject_name, topic, classwork, homework, due_date, instructions, attachment_name, published_at" +
+          " FROM homework_diaries WHERE status = 'Published' AND class_name = ? AND section_name = ?" +
+          " ORDER BY diary_date DESC, id DESC LIMIT 60",
+          [student.grade, student.section],
+        );
+        return json({
+          pass: createPortalPass(pass.studentId, student.name, student.admissionNo),
+          student,
+          diary: rows.map((row) => ({
+            diaryNo: String(row.diary_no || ""),
+            diaryDate: dayText(row.diary_date),
+            subjectName: String(row.subject_name || ""),
+            topic: String(row.topic || ""),
+            classwork: String(row.classwork || ""),
+            homework: String(row.homework || ""),
+            dueDate: dayText(row.due_date),
+            instructions: String(row.instructions || ""),
+            attachmentName: String(row.attachment_name || ""),
+            publishedAt: row.published_at instanceof Date ? row.published_at.toISOString() : String(row.published_at || ""),
+          })),
+        });
+      }
       return json({ error: "Choose a valid portal view." }, 400);
     }
 

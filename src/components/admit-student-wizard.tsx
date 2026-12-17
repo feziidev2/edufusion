@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ArrowRight, BadgeCheck, BookOpen, Camera, Check, ClipboardCheck, FileUp, ReceiptText, Sparkles, UserRound, Users } from "lucide-react";
 import type { FeePlan } from "@/lib/admissions";
 import { isEditableStatus, isTerminalStatus } from "@/lib/admission-status";
 import CameraCapture from "@/components/camera-capture";
+
+const STEP_ICONS = [UserRound, Users, BookOpen, FileUp, ReceiptText, ClipboardCheck, BadgeCheck];
 
 type Boot = {
   settings: Record<string, string>;
@@ -1946,10 +1948,13 @@ export default function AdmitStudentWizard({ draftId, profileEdit = false }: { d
             <div className="wizard-heading">
               <span className="wizard-badge" aria-hidden="true"><Sparkles size={17} /></span>
               <div className="wizard-title">
+              <p className="wizard-eyebrow">{profileEdit ? "Student profile" : "Admission Management"}</p>
               <h1>{profileEdit ? `Edit Profile · ${String(application.fullName || application.admissionNo || "Student")}` : "New Admission"}</h1>
-              <p>Step {step + 1} of {visiblePanels.length} · {visiblePanels[step]?.title}</p>
+              <p className="wizard-step-line">Step {step + 1} of {visiblePanels.length} · {visiblePanels[step]?.title}</p>
+              {visiblePanels[step]?.subtitle ? <p className="wizard-subtitle">{visiblePanels[step]?.subtitle}</p> : null}
             </div>
             </div>
+            <div className="wizard-hero-side">
             <span
               className="wizard-ring"
               aria-label={`${progressPercent}% of the admission form completed`}
@@ -1957,18 +1962,27 @@ export default function AdmitStudentWizard({ draftId, profileEdit = false }: { d
             >
               <span className="wizard-ring-inner">{step + 1}<small>/{visiblePanels.length}</small></span>
             </span>
+            <p className="wizard-percent">{progressPercent}<small>% complete</small></p>
+            </div>
+          </div>
+          <div className="wizard-progress" aria-hidden="true">
+            <span style={{ transform: `scaleX(${progressPercent / 100})` }} />
           </div>
           <ol className="wizard-steps" aria-label="Admission steps">
-              {visiblePanels.map((panel, index) => (
+              {visiblePanels.map((panel, index) => {
+                const StepIcon = STEP_ICONS[index] ?? Sparkles;
+                return (
                 <li
                 key={index}
                 className={index === step ? "current" : index < step ? "done" : ""}
                 aria-current={index === step ? "step" : undefined}
+                style={{ "--i": index } as CSSProperties}
               >
-                  <span className="step-no">{index < step ? <Check size={14} strokeWidth={3} /> : index + 1}</span>
+                  <span className="step-no">{index < step ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : <StepIcon size={15} strokeWidth={2} aria-hidden="true" />}</span>
                   <span className="step-label" title={panel.title}>{panel.title}</span>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           </div>
 
@@ -1999,6 +2013,7 @@ export default function AdmitStudentWizard({ draftId, profileEdit = false }: { d
                 <Link className="btn primary" href="/admissions/requests">Open Admission Requests</Link>
               </div>
             ) : null}
+            <div className="wizard-panel" key={step}>
             {visiblePanels[step]?.render({
               boot,
               application,
@@ -2028,6 +2043,7 @@ export default function AdmitStudentWizard({ draftId, profileEdit = false }: { d
               cameraOpen,
               setCameraOpen,
             })}
+            </div>
 
             <div className="wizard-footer">
               <div className="wizard-status-line">
@@ -2070,7 +2086,7 @@ export default function AdmitStudentWizard({ draftId, profileEdit = false }: { d
                     disabled={saving}
                     onClick={() => setStep(step + 1)}
                   >
-                    Next: {visiblePanels[step + 1]?.title}
+                    Next: {visiblePanels[step + 1]?.title} <ArrowRight className="wizard-arrow" size={16} aria-hidden="true" />
                   </button>
                 )}
                 {profileEdit ? <button className="btn primary" type="button" disabled={saving || !profileReason.trim()} onClick={() => void saveProfile()}>{saving ? "Saving..." : "Save Profile"}</button> : null}
@@ -2081,7 +2097,7 @@ export default function AdmitStudentWizard({ draftId, profileEdit = false }: { d
                     disabled={saving || (!!status && !submittedRequestNo && !isEditableStatus(status))}
                     onClick={() => save(true)}
                   >
-                    {saving ? "Submitting…" : "Submit for Approval"}
+                    {saving ? "Submitting…" : "Submit for Approval"} <ArrowRight className="wizard-arrow" size={16} aria-hidden="true" />
                   </button>
                 )}
               </div>

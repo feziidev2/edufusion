@@ -90,6 +90,9 @@ type StaffDraft = {
 
 type StaffDocumentDraft = { name: string; type: string; reference: string; status: string; file?: File };
 type TeachingAssignmentDraft = { className: string; sectionName: string; subjectName: string };
+type ClassOption = { id: number; name: string; status?: string };
+type SectionOption = { id: number; classId: number; className?: string; name: string; code?: string };
+type SubjectOption = { id: number; name: string; classId: number | null; className?: string | null; status?: string };
 type FormStep = "personal" | "employment" | "documents" | "payroll" | "access";
 
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -203,6 +206,9 @@ export default function StaffView({ page }: { page: PageSpec }) {
   const [formError, setFormError] = useState("");
   const [formStep, setFormStep] = useState<FormStep>("personal");
   const [loadingDetail, setLoadingDetail] = useState(false);
+  // Picker lists for teaching assignments — sourced from Classes, Sections
+  // and the Subject Catalog so assignments are picked, never free-typed.
+  const [assignmentOptions, setAssignmentOptions] = useState<{ classes: ClassOption[]; sections: SectionOption[]; subjects: SubjectOption[] }>({ classes: [], sections: [], subjects: [] });
   const [canEditSensitive, setCanEditSensitive] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
@@ -317,6 +323,59 @@ export default function StaffView({ page }: { page: PageSpec }) {
 
   const updateAssignment = (index: number, key: keyof TeachingAssignmentDraft, value: string) => {
     setDraft((current) => ({ ...current, assignments: current.assignments.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item) }));
+  };
+
+  const updateAssignmentRow = (index: number, patch: Partial<TeachingAssignmentDraft>) => {
+    setDraft((current) => ({ ...current, assignments: current.assignments.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) }));
+  };
+
+  // Load picker options once; failures just leave the lists empty (existing
+  // saved values are still shown) rather than blocking the staff form.
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([api("/api/classes"), api("/api/sections"), api("/api/subjects-catalog")]).then(([classResult, sectionResult, subjectResult]) => {
+      if (!active) return;
+      const classes = classResult.status === "fulfilled" ? ((classResult.value as { classes?: ClassOption[] }).classes ?? []) : [];
+      // /api/sections returns only the section code (e.g. "G09-A"), while the
+      // subject catalog carries the section name ("A") that assignments store.
+      const catalogSections = subjectResult.status === "fulfilled" ? ((subjectResult.value as { sections?: SectionOption[] }).sections ?? []) : [];
+      const apiSections = sectionResult.status === "fulfilled" ? ((sectionResult.value as { sections?: (SectionOption & { code?: string })[] }).sections ?? []) : [];
+      const sections = catalogSections.length ? catalogSections : apiSections.map((item) => ({ ...item, name: item.name || item.code?.split("-").at(-1) || "" }));
+      const subjects = subjectResult.status === "fulfilled" ? ((subjectResult.value as { subjects?: SubjectOption[] }).subjects ?? []) : [];
+      setAssignmentOptions({
+        classes: classes.filter((item) => !item.status || item.status === "Active"),
+        sections,
+        subjects: subjects.filter((item) => !item.status || item.status === "Active"),
+      });
+    });
+    return () => { active = false; };
+  }, []);
+
+  /** Class → its sections; subjects mapped to that class (plus general ones). */
+  const assignmentChoices = (assignment: TeachingAssignmentDraft) => {
+    const dedupe = (names: string[]) => [...new Map(names.map((name) => [name.toLowerCase(), name])).values()];
+    const classNames = dedupe(assignmentOptions.classes.map((item) => item.name));
+    // Resolve the stored class to a real class even for legacy free-typed
+    // values: "8", "grade8" and "Grade 8" all mean Grade 8, so its sections
+    // and subjects still appear instead of an empty picker.
+    const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const digitsOf = (value: string) => value.match(/\d+/)?.[0] ?? "";
+    const selectedClass = assignmentOptions.classes.find((item) => item.name === assignment.className)
+      ?? assignmentOptions.classes.find((item) => squash(item.name) === squash(assignment.className))
+      ?? (digitsOf(assignment.className) ? assignmentOptions.classes.find((item) => /grade/i.test(item.name) && digitsOf(item.name) === digitsOf(assignment.className)) : undefined);
+    const sectionsForClass = dedupe(assignmentOptions.sections
+      .filter((item) => selectedClass ? Number(item.classId) === Number(selectedClass.id) : item.className === assignment.className)
+      .map((item) => item.name)
+      .filter(Boolean));
+    // Unrecognized class, or a class with no sections yet: fall back to every
+    // section name in the school (assignments store the name only, e.g. "A"),
+    // so the picker is never empty while sections exist.
+    const sectionNames = sectionsForClass.length ? sectionsForClass : dedupe(assignmentOptions.sections.map((item) => item.name).filter(Boolean));
+    const forClass = assignmentOptions.subjects.filter((item) => item.classId == null || (selectedClass ? Number(item.classId) === Number(selectedClass.id) : item.className === assignment.className));
+    // If nothing is mapped to the chosen class yet, fall back to the full
+    // active catalog so the picker is never a dead end.
+    const subjectNames = dedupe((assignment.className && forClass.length ? forClass : assignmentOptions.subjects).map((item) => item.name));
+    return { classNames, sectionNames, subjectNames };
   };
 
   const validateStep = (step: FormStep) => {
@@ -596,9 +655,23 @@ export default function StaffView({ page }: { page: PageSpec }) {
                     <label><span>Employee Account</span><select onChange={(event) => update("accountStatus", event.target.value)} value={draft.accountStatus}>{ACCOUNT_STATUSES.map((value) => <option key={value}>{value}</option>)}</select><small>Exit status automatically revokes access.</small></label>
                     <label><span>System Role</span><select onChange={(event) => update("roleName", event.target.value)} value={draft.roleName}><option>Staff</option><option>Teacher</option><option>HR</option><option>Accountant</option><option>Admission Officer</option><option>Transport Manager</option><option>School Admin</option></select><small>Controls the employee portal permissions.</small></label>
                   </div>
-                  <div className="staff-section-heading assignments-heading"><div><h3>Teaching assignments</h3><p>Each subject and class is stored as a separate assignment record.</p></div><button className="btn secondary" onClick={() => setDraft((current) => ({ ...current, assignments: [...current.assignments, { className: "", sectionName: "", subjectName: "" }] }))} type="button"><Plus size={14} />Add Assignment</button></div>
+                  <div className="staff-section-heading assignments-heading"><div><h3>Teaching assignments</h3><p>Each assignment is its own record — pick class, section and subject from the lists.</p></div><button className="btn secondary" onClick={() => setDraft((current) => ({ ...current, assignments: [...current.assignments, { className: "", sectionName: "", subjectName: "" }] }))} type="button"><Plus size={14} />Add Assignment</button></div>
                   <div className="staff-repeat-list">
-                    {draft.assignments.length ? draft.assignments.map((assignment, index) => <div className="staff-repeat-row assignment" key={index}><label><span>Class</span><input onChange={(event) => updateAssignment(index, "className", event.target.value)} placeholder="e.g. Grade 8" value={assignment.className} /></label><label><span>Section</span><input onChange={(event) => updateAssignment(index, "sectionName", event.target.value)} placeholder="e.g. A" value={assignment.sectionName} /></label><label><span>Subject</span><input onChange={(event) => updateAssignment(index, "subjectName", event.target.value)} placeholder="e.g. Mathematics" value={assignment.subjectName} /></label><button aria-label="Remove assignment" className="btn secondary icon-only" onClick={() => setDraft((current) => ({ ...current, assignments: current.assignments.filter((_, itemIndex) => itemIndex !== index) }))} type="button"><Trash2 size={15} /></button></div>) : <div className="staff-empty-state"><GraduationCap size={24} /><strong>No teaching assignments</strong><span>Add assignments for teachers; other staff can remain unassigned.</span></div>}
+                    {draft.assignments.length ? draft.assignments.map((assignment, index) => {
+                      const choices = assignmentChoices(assignment);
+                      // Legacy free-typed values (e.g. class "8") stay selectable
+                      // as "(existing)" so opening an old record never drops them.
+                      const withExisting = (options: string[], value: string) => value && !options.includes(value) ? [value, ...options] : options;
+                      const optionLabel = (options: string[], value: string, name: string) => name === value && !options.includes(value) ? `${name} (existing)` : name;
+                      return (
+                        <div className="staff-repeat-row assignment" key={index}>
+                          <label><span>Class</span><select aria-label="Assignment class" onChange={(event) => updateAssignmentRow(index, { className: event.target.value, sectionName: "", subjectName: "" })} value={assignment.className}><option value="">{assignmentOptions.classes.length ? "Select class" : "No classes available"}</option>{withExisting(choices.classNames, assignment.className).map((name) => <option key={name} value={name}>{optionLabel(choices.classNames, assignment.className, name)}</option>)}</select></label>
+                          <label><span>Section</span><select aria-label="Assignment section" disabled={!assignment.className} onChange={(event) => updateAssignment(index, "sectionName", event.target.value)} value={assignment.sectionName}><option value="">{!assignment.className ? "Select class first" : choices.sectionNames.length ? "Select section" : "No sections for this class"}</option>{withExisting(choices.sectionNames, assignment.sectionName).map((name) => <option key={name} value={name}>{optionLabel(choices.sectionNames, assignment.sectionName, name)}</option>)}</select></label>
+                          <label><span>Subject</span><select aria-label="Assignment subject" disabled={!assignment.className} onChange={(event) => updateAssignment(index, "subjectName", event.target.value)} value={assignment.subjectName}><option value="">{!assignment.className ? "Select class first" : choices.subjectNames.length ? "Select subject" : "No subjects available"}</option>{withExisting(choices.subjectNames, assignment.subjectName).map((name) => <option key={name} value={name}>{optionLabel(choices.subjectNames, assignment.subjectName, name)}</option>)}</select></label>
+                          <button aria-label="Remove assignment" className="btn secondary icon-only" onClick={() => setDraft((current) => ({ ...current, assignments: current.assignments.filter((_, itemIndex) => itemIndex !== index) }))} type="button"><Trash2 size={15} /></button>
+                        </div>
+                      );
+                    }) : <div className="staff-empty-state"><GraduationCap size={24} /><strong>No teaching assignments</strong><span>Add assignments for teachers; other staff can remain unassigned.</span></div>}
                   </div>
                 </section>
               ) : null}

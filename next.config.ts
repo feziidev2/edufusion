@@ -22,6 +22,18 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      // The student join page is public (a room still needs its ticket) and
+      // the mobile app shows it inside its own classroom screen — an
+      // embedded frame, never a separate browser tab. Framing is opened
+      // for this page only; every other page stays DENY above. Browsers
+      // follow frame-ancestors when a CSP is present.
+      {
+        source: "/live/join/:code",
+        headers: [
+          { key: "X-Frame-Options", value: "ALLOWALL" },
+          { key: "Content-Security-Policy", value: "frame-ancestors *" },
+        ],
+      },
     ];
   },
 };

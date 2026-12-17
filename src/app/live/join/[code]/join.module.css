@@ -9,6 +9,12 @@
   background: #0b1410;
 }
 
+/* Inside the mobile app's classroom screen the app brings its own header. */
+.pageEmbedded {
+  min-height: 100vh;
+  padding: 8px;
+}
+
 .head {
   display: flex;
   align-items: center;

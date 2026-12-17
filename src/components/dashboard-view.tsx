@@ -3,22 +3,21 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
+  CalendarCheck,
   CheckCircle2,
-  ClipboardList,
   Copy,
   Download,
   FileText,
+  GraduationCap,
   IndianRupee,
   LayoutDashboard,
+  ListChecks,
   MoreHorizontal,
   RefreshCw,
+  Rocket,
   Search,
-  UserCheck,
   Users,
-  Wallet,
   X,
 } from "lucide-react";
 import {
@@ -224,7 +223,7 @@ type DashboardData = {
 
 const money = (value: number) => `Rs ${value.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const moneyShort = (value: number) =>
-  value >= 100000 ? `₹${(value / 100000).toFixed(1)}L` : `₹${Math.round(value / 1000)}k`;
+  value >= 100000 ? `Rs ${(value / 100000).toFixed(1)}L` : `Rs ${Math.round(value / 1000)}k`;
 const pct = (value: number | null) => (value === null ? "—" : `${value}%`);
 const initials = (name: string) =>
   name
@@ -264,11 +263,9 @@ const scoreTone = (percent: number | null) => {
 
 /** Tiny inline line chart — no chart library weight for a 3-point trend. */
 function Sparkline({
-  id,
   values,
   tone = "up",
 }: {
-  id: string;
   values: number[];
   tone?: "up" | "down" | "flat";
 }) {
@@ -291,17 +288,11 @@ function Sparkline({
 
   const line = `M ${coords.join(" L ")}`;
   const area = `${line} L ${width - pad},${height - pad} L ${pad},${height - pad} Z`;
-  const stroke = tone === "down" ? "#DC2626" : tone === "flat" ? "#94A3B8" : "#0F766E";
+  const stroke = tone === "down" ? "#B03A2E" : tone === "flat" ? "#7C8C89" : "#0E6F63";
 
   return (
     <svg aria-hidden="true" className={styles.sparkline} viewBox={`0 0 ${width} ${height}`}>
-      <defs>
-        <linearGradient id={`spark-${id}`} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.22" />
-          <stop offset="100%" stopColor={stroke} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#spark-${id})`} />
+      <path d={area} fill={stroke} fillOpacity={0.1} />
       <path d={line} fill="none" stroke={stroke} strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" />
     </svg>
   );
@@ -323,7 +314,7 @@ function TrendTooltip({
     <div className={styles.tooltip}>
       <span>{label}</span>
       <strong>{money(Number(row.value ?? 0))}</strong>
-      <small>{row.payload?.payments ?? 0} payment(s) posted</small>
+      <small>{row.payload?.payments ?? 0} payments posted</small>
     </div>
   );
 }
@@ -424,7 +415,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
     link.download = `student-scorecard-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
-    setNotice(`Scorecard exported — ${filteredStudents.length} student row(s).`);
+    setNotice(`Scorecard exported — ${filteredStudents.length} student rows.`);
   };
 
   const copyText = async (value: string, label: string) => {
@@ -440,7 +431,30 @@ export default function DashboardView({ page }: { page: PageSpec }) {
   const restricted = Boolean(data?.restricted);
   const report = data?.attendanceReport ?? null;
 
-  const monthly = data?.fees.monthly ?? [];
+  // The snapshot timestamp drives the greeting and the date line, so the
+  // notice band always states the school day the numbers belong to.
+  const snapshot = data ? new Date(data.generatedAt) : null;
+  const firstName = data?.user.name.split(" ")[0] ?? "Admin";
+  const greeting = snapshot
+    ? snapshot.getHours() < 12
+      ? "Good morning"
+      : snapshot.getHours() < 17
+        ? "Good afternoon"
+        : "Good evening"
+    : "Welcome";
+  const dayLine = snapshot
+    ? snapshot.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })
+    : "Loading today's snapshot…";
+
+  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const headline = m
+    ? restricted
+      ? `Your children's live record: ${plural(m.totalStudents, "student", "students")}, ${money(m.feeOutstanding)} pending fees, straight from the attendance and fee records.`
+      : `${plural(m.activeStudents, "active student", "active students")}, ${money(m.feeOutstanding)} in pending fees and ${plural(m.pendingAdmissions, "admission", "admissions")} waiting for review — live from the school records.`
+    : "Loading the live school snapshot…";
+
+  // The API returns newest month first; the chart needs oldest → newest.
+  const monthly = useMemo(() => [...(data?.fees.monthly ?? [])].reverse(), [data]);
   const collectionSeries = monthly.map((row) => row.collected);
   const attendanceSeries = (report?.ranges.month.points ?? [])
     .map((point) => point.rate)
@@ -471,30 +485,60 @@ export default function DashboardView({ page }: { page: PageSpec }) {
   return (
     <section className={`${shared.page} ${styles.page}`}>
       {/* ------------------------------------------------------- page head */}
-      <header className={styles.pageHead}>
+      <header className={styles.masthead}>
         <div className={styles.headCopy}>
           <p className={styles.eyebrow}>
             <LayoutDashboard size={14} aria-hidden="true" /> {page.module}
           </p>
-          <h1>{data ? `Welcome back, ${data.user.name.split(" ")[0]}` : "School dashboard"}</h1>
-          <p className={styles.headSub}>
-            {m
-              ? restricted
-                ? `Your children's live record — ${m.totalStudents} student(s), ${money(m.feeOutstanding)} pending fees — straight from the database.`
-                : `${m.activeStudents} active student(s), ${money(m.feeOutstanding)} pending fees and ${m.pendingAdmissions} admission(s) waiting for review — live from the database.`
-              : "Loading the live school snapshot…"}
-          </p>
+          <h1>{data ? `${greeting}, ${firstName}` : "School dashboard"}</h1>
+          <p className={styles.headSub}>{headline}</p>
+          <div className={styles.headActions}>
+            <button className={styles.btnOnBand} disabled={loading} onClick={() => void load(true)} type="button">
+              <RefreshCw size={15} className={loading ? shared.spin : undefined} /> {loading ? "Refreshing…" : "Refresh"}
+            </button>
+            <button className={styles.btnOnBand} disabled={!data} onClick={exportScorecard} type="button">
+              <Download size={15} /> Export scorecard
+            </button>
+            <Link className={styles.btnAccentOnBand} href="/admissions/requests">
+              <FileText size={15} /> Admission requests
+            </Link>
+          </div>
         </div>
-        <div className={styles.headActions}>
-          <button className={styles.btnGhost} disabled={loading} onClick={() => void load(true)} type="button">
-            <RefreshCw size={15} className={loading ? shared.spin : undefined} /> {loading ? "Refreshing…" : "Refresh"}
-          </button>
-          <button className={styles.btnGhost} disabled={!data} onClick={exportScorecard} type="button">
-            <Download size={15} /> Export scorecard
-          </button>
-          <Link className={styles.btnPrimary} href="/admissions/requests">
-            <FileText size={15} /> Admission requests
-          </Link>
+        <div className={styles.mastArt} aria-hidden="true">
+          <div>
+            <GraduationCap size={44} />
+          </div>
+          <span>
+            <Rocket size={25} />
+          </span>
+        </div>
+        <div className={styles.bandFacts}>
+          <span>{dayLine}</span>
+          <span>
+            Register {" "}
+            {m && m.attendanceMarked > 0 ? (
+              <>
+                marked for <em>{plural(m.attendanceMarked, "student", "students")}</em>
+              </>
+            ) : (
+              <em>not marked yet</em>
+            )}
+          </span>
+          {m ? (
+            <span>
+              Fees collected <em>{m.collectionRate}%</em>
+            </span>
+          ) : null}
+          {m && !restricted ? (
+            <span>
+              Admissions waiting <em>{m.pendingAdmissions + m.pendingRequests}</em>
+            </span>
+          ) : null}
+          {m && m.overdueTasks > 0 ? (
+            <span>
+              Overdue tasks <em>{m.overdueTasks}</em>
+            </span>
+          ) : null}
         </div>
       </header>
 
@@ -514,83 +558,58 @@ export default function DashboardView({ page }: { page: PageSpec }) {
 
       {/* ----------------------------------------------------- loading state */}
       {loading && !data ? (
-        <div className={styles.bento} aria-busy="true" aria-label="Loading dashboard">
-          {[5, 3, 2, 2, 8, 4, 12].map((span, index) => (
-            <div className={`${styles.card} ${styles.skeletonCard} ${styles[`c${span}`]}`} key={`${span}-${index}`}>
-              <span className={styles.skeletonLine} style={{ width: "42%" }} />
-              <span className={styles.skeletonLine} style={{ height: 30, width: "62%" }} />
-              <span className={styles.skeletonLine} style={{ width: "78%" }} />
-            </div>
-          ))}
+        <div aria-busy="true" aria-label="Loading dashboard" className={styles.skeletonWrap}>
+          <div className={styles.summary}>
+            {[0, 1, 2, 3].map((column) => (
+              <div className={styles.summaryCol} key={column}>
+                <span className={styles.skeletonLine} style={{ width: "46%" }} />
+                <span className={styles.skeletonLine} style={{ height: 30, width: "62%" }} />
+                <span className={styles.skeletonLine} style={{ width: "78%" }} />
+              </div>
+            ))}
+          </div>
+          <div className={styles.bento}>
+            {[7, 5, 12].map((span, index) => (
+              <div className={`${styles.card} ${styles.skeletonCard} ${styles[`c${span}`]}`} key={`${span}-${index}`}>
+                <span className={styles.skeletonLine} style={{ width: "34%" }} />
+                <span className={styles.skeletonLine} style={{ height: 220 }} />
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
 
       {data && m ? (
-        <div className={styles.bento}>
-          {/* ============================================ 01 money overview */}
-          <section className={`${styles.card} ${styles.kpi} ${styles.cFee} ${styles.lift}`}>
-            <div className={styles.cardHead}>
-              <div>
-                <p className={styles.cardLabel}>Fee position</p>
-                <h2 className={styles.cardTitle}>Outstanding across the school</h2>
-              </div>
-              <span className={styles.iconTile}><Wallet size={16} aria-hidden="true" /></span>
-            </div>
-
-            <p className={styles.bigValue}>{money(m.feeOutstanding)}</p>
-
-            <div className={styles.trendRow}>
-              <span className={styles.trendBadge} data-tone={m.collectionRate >= 80 ? "up" : "down"}>
-                {m.collectionRate >= 80 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-                {m.collectionRate}% collected
-              </span>
-              <span className={styles.mutedText}>{m.overdueInvoices} overdue invoice(s)</span>
-            </div>
-
-            <Sparkline id="fees" values={collectionSeries} tone={m.collectionRate >= 80 ? "up" : "down"} />
-
-            <dl className={styles.miniStats}>
-              <div>
-                <dt>Billed</dt>
-                <dd>{money(m.feeBilled)}</dd>
-              </div>
-              <div>
-                <dt>Collected</dt>
-                <dd>{money(m.feeCollected)}</dd>
-              </div>
-              <div>
-                <dt>Open invoices</dt>
-                <dd>{m.openInvoices}</dd>
-              </div>
-            </dl>
-
-            <div className={styles.cardFoot}>
-              <Link href={restricted ? "/portal" : "/finance"}>
-                {restricted ? "View fees" : "Fee ledger"} <ArrowRight size={14} />
+        <>
+        {/* ================================== 01 the day's four figures */}
+        <section className={styles.summary} aria-label="School summary">
+          <div className={styles.summaryCol}>
+            <p className={styles.summaryLabel}><span className={styles.summaryIcon}><IndianRupee size={14} /></span> Fees outstanding</p>
+            <p className={styles.summaryValue}>{money(m.feeOutstanding)}</p>
+            <p className={styles.summaryMeta}>
+              <b>{m.collectionRate}%</b> of {money(m.feeBilled)} collected
+            </p>
+            <div className={styles.meter} aria-hidden="true"><span style={{ width: `${Math.min(100, Math.max(0, m.collectionRate))}%` }} /></div>
+            <p className={styles.summaryNote}>
+              {m.overdueInvoices > 0
+                ? `${plural(m.overdueInvoices, "invoice", "invoices")} past the due date`
+                : "No invoice is past its due date"}
+            </p>
+            <Sparkline values={collectionSeries} tone={m.collectionRate >= 80 ? "up" : "down"} />
+            <div className={styles.summaryFoot}>
+              <Link className={styles.textLink} href={restricted ? "/portal" : "/finance"}>
+                {restricted ? "View fees" : "Open fee ledger"}
               </Link>
             </div>
-          </section>
+          </div>
 
-          {/* =============================================== 02 active students */}
-          <section className={`${styles.card} ${styles.kpi} ${styles.cStudents} ${styles.lift}`}>
-            <div className={styles.cardHead}>
-              <div>
-                <p className={styles.cardLabel}>{restricted ? "Children" : "Active students"}</p>
-                <h2 className={styles.cardTitle}>{restricted ? "Linked students" : "Enrolled roll"}</h2>
-              </div>
-              <span className={styles.iconTile}><Users size={16} aria-hidden="true" /></span>
-            </div>
-            <p className={styles.bigValue}>{restricted ? m.totalStudents : m.activeStudents}</p>
-            <div className={styles.trendRow}>
-              {m.newThisMonth > 0 ? (
-                <span className={styles.trendBadge} data-tone="up">
-                  <ArrowUpRight size={13} /> {m.newThisMonth} new
-                </span>
-              ) : (
-                <span className={styles.trendBadge} data-tone="flat">No new admissions</span>
-              )}
-              <span className={styles.mutedText}>{m.totalStudents} total</span>
-            </div>
+          <div className={styles.summaryCol}>
+            <p className={styles.summaryLabel}><span className={styles.summaryIcon}><Users size={14} /></span> {restricted ? "Children" : "Active students"}</p>
+            <p className={styles.summaryValue}>{restricted ? m.totalStudents : m.activeStudents}</p>
+            <p className={styles.summaryMeta}>
+              <b>{m.totalStudents}</b> on the roll
+              {m.newThisMonth > 0 ? `, ${m.newThisMonth} joined this month` : ""}
+            </p>
             {classBreakdown.length ? (
               <ul className={styles.breakdown}>
                 {classBreakdown.map(([name, count]) => (
@@ -601,81 +620,62 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                 ))}
               </ul>
             ) : null}
-            <div className={styles.cardFoot}>
-              <Link href={restricted ? "/portal" : "/students"}>
-                {restricted ? "Open portal" : "All students"} <ArrowRight size={14} />
+            <div className={styles.summaryFoot}>
+              <Link className={styles.textLink} href={restricted ? "/portal" : "/students"}>
+                {restricted ? "Open portal" : "See every student"}
               </Link>
             </div>
-          </section>
+          </div>
 
-          {/* ================================================ 03 attendance */}
-          <section className={`${styles.card} ${styles.kpi} ${styles.cAttendance} ${styles.lift}`}>
-            <div className={styles.cardHead}>
-              <div>
-                <p className={styles.cardLabel}>Attendance</p>
-                <h2 className={styles.cardTitle}>Today</h2>
-              </div>
-              <span className={styles.iconTile}><UserCheck size={16} aria-hidden="true" /></span>
-            </div>
-            <p className={styles.bigValue}>{pct(m.attendancePercent)}</p>
-            <div className={styles.trendRow}>
-              <span className={styles.trendBadge} data-tone={m.attendancePercent === null ? "flat" : "up"}>
-                {m.attendancePercent === null ? "Not marked" : <><CheckCircle2 size={13} /> Live</>}
-              </span>
-              <span className={styles.mutedText}>{m.attendanceMarked} record(s)</span>
-            </div>
-            <p className={styles.kpiNote}>
-              {m.lastMarkedDate ? `Last marked ${m.lastMarkedDate}` : "No register marked yet."}
+          <div className={styles.summaryCol}>
+            <p className={styles.summaryLabel}><span className={styles.summaryIcon}><CalendarCheck size={14} /></span> Attendance today</p>
+            <p className={styles.summaryValue}>{pct(m.attendancePercent)}</p>
+            <p className={styles.summaryMeta}>
+              <b>{m.attendanceMarked}</b> records marked
             </p>
-            <Sparkline id="attendance" values={attendanceSeries} tone="up" />
-            <div className={styles.cardFoot}>
-              <Link href={restricted ? "/portal" : "/attendance"}>
-                {restricted ? "See attendance" : "Open register"} <ArrowRight size={14} />
+            <div className={styles.meter} aria-hidden="true"><span style={{ width: `${Math.min(100, Math.max(0, m.attendancePercent ?? 0))}%` }} /></div>
+            <p className={styles.summaryNote}>
+              {m.lastMarkedDate ? `Last marked ${m.lastMarkedDate}` : "No register marked yet"}
+            </p>
+            <Sparkline values={attendanceSeries} tone="up" />
+            <div className={styles.summaryFoot}>
+              <Link className={styles.textLink} href={restricted ? "/portal" : "/attendance"}>
+                {restricted ? "See attendance" : "Open the register"}
               </Link>
             </div>
-          </section>
+          </div>
 
-          {/* =================================================== 04 open tasks */}
-          <section className={`${styles.card} ${styles.kpi} ${styles.cTasks} ${styles.lift}`}>
-            <div className={styles.cardHead}>
-              <div>
-                <p className={styles.cardLabel}>Tasks</p>
-                <h2 className={styles.cardTitle}>Open</h2>
-              </div>
-              <span className={styles.iconTile}><ClipboardList size={16} aria-hidden="true" /></span>
-            </div>
-            <p className={styles.bigValue}>{m.openTasks}</p>
-            <div className={styles.trendRow}>
-              <span className={styles.trendBadge} data-tone={m.overdueTasks > 0 ? "down" : "up"}>
-                {m.overdueTasks > 0 ? <ArrowDownRight size={13} /> : <ArrowUpRight size={13} />}
-                {m.overdueTasks > 0 ? `${m.overdueTasks} overdue` : "On schedule"}
-              </span>
-              <span className={styles.mutedText}>{m.pendingLeaves} leave(s)</span>
-            </div>
-            <p className={styles.kpiNote}>
-              {nextTask ? `Next due ${stamp(nextTask.dueAt)}` : "Nothing scheduled."}
+          <div className={styles.summaryCol}>
+            <p className={styles.summaryLabel}><span className={styles.summaryIcon}><ListChecks size={14} /></span> Open tasks</p>
+            <p className={styles.summaryValue}>{m.openTasks}</p>
+            <p className={styles.summaryMeta}>
+              {m.overdueTasks > 0 ? (
+                <b>{plural(m.overdueTasks, "task", "tasks")} overdue</b>
+              ) : (
+                "Everything is on schedule"
+              )}
             </p>
             {data.tasks.length ? (
-              <ul className={styles.list}>
+              <ul className={styles.breakdown}>
                 {data.tasks.slice(0, 3).map((task) => (
                   <li key={task.id}>
-                    <span className={styles.listMain}>
-                      <strong>{task.title}</strong>
-                      <small className={styles.nowrap}>Due {stamp(task.dueAt)}</small>
-                    </span>
-                    <span className={`${shared.tag} ${task.priority === "Urgent" || task.priority === "High" ? shared.tagBad : task.priority === "Medium" ? shared.tagWarn : shared.tagSlate}`}>
-                      {task.priority}
-                    </span>
+                    <span>{task.title}</span>
+                    <b>{stamp(task.dueAt).slice(0, 6)}</b>
                   </li>
                 ))}
               </ul>
-            ) : null}
-            <div className={styles.cardFoot}>
-              <Link href={restricted ? "/portal" : "/task-management"}>
-                {restricted ? "Open portal" : "Task board"} <ArrowRight size={14} />
+            ) : (
+              <p className={styles.summaryNote}>{nextTask ? `Next due ${stamp(nextTask.dueAt)}` : "Nothing scheduled"}</p>
+            )}
+            <div className={styles.summaryFoot}>
+              <Link className={styles.textLink} href={restricted ? "/portal" : "/task-management"}>
+                {restricted ? "Open portal" : "Open the task board"}
               </Link>
             </div>
-          </section>
+          </div>
+        </section>
+
+        <div className={styles.bento}>
 
           {/* ============================================ 05 collection trend */}
           <section className={`${styles.card} ${styles.cChart}`}>
@@ -690,27 +690,27 @@ export default function DashboardView({ page }: { page: PageSpec }) {
               </div>
             </div>
 
-            {monthly.length ? (
+            {monthly.length > 1 ? (
               <div className={styles.chartBox}>
                 <ResponsiveContainer height={216} width="100%">
                   <AreaChart data={monthly} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
                     <defs>
-                      <linearGradient id="collectionFill" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stopColor="#0F766E" stopOpacity={0.24} />
-                        <stop offset="100%" stopColor="#0F766E" stopOpacity={0} />
+                      <linearGradient id="dashCollection" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stopColor="#0e6f63" stopOpacity={0.32} />
+                        <stop offset="100%" stopColor="#0e6f63" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid stroke="#EEF2F7" vertical={false} />
+                    <CartesianGrid stroke="#EDF2F1" vertical={false} />
                     <XAxis
                       axisLine={false}
                       dataKey="month"
                       dy={8}
-                      tick={{ fill: "#94A3B8", fontSize: 11 }}
+                      tick={{ fill: "#7C8C89", fontSize: 11 }}
                       tickLine={false}
                     />
                     <YAxis
                       axisLine={false}
-                      tick={{ fill: "#94A3B8", fontSize: 11 }}
+                      tick={{ fill: "#7C8C89", fontSize: 11 }}
                       tickFormatter={(value: number) => moneyShort(Number(value))}
                       tickLine={false}
                       width={58}
@@ -719,9 +719,10 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                     <Area
                       activeDot={{ r: 4, stroke: "#fff", strokeWidth: 2 }}
                       dataKey="collected"
-                      dot={false}
-                      fill="url(#collectionFill)"
-                      stroke="#0F766E"
+                      dot={monthly.length < 2 ? { r: 5, fill: "#0E6F63", stroke: "#fff", strokeWidth: 2 } : false}
+                      fill="url(#dashCollection)"
+                      fillOpacity={1}
+                      stroke="#0E6F63"
                       strokeWidth={2}
                       type="monotone"
                     />
@@ -729,10 +730,14 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className={styles.empty}>
-                <span className={styles.emptyIcon}><Wallet size={20} /></span>
-                <h3>No payments posted yet</h3>
-                <p>Once a payment is posted the monthly collection curve appears here.</p>
+              <div className={styles.chartNote}>
+                <strong>{money(monthlyTotal)}</strong>
+                <div className={styles.meter} aria-hidden="true"><span style={{ width: `${Math.min(100, Math.max(0, m.collectionRate))}%` }} /></div>
+                <p>
+                  {monthly.length
+                    ? "collected so far. The monthly curve draws itself once a second month of payments closes."
+                    : "collected so far. The monthly curve appears as soon as the first payment is posted."}
+                </p>
               </div>
             )}
           </section>
@@ -770,7 +775,8 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                         <span className={styles.listMain}>
                           <strong>{row.name || "Unnamed application"}</strong>
                           <small>
-                            {row.className || "—"} · <span className={shared.mono}>{row.applicationNo}</span>
+                            <span>{row.className || "—"}</span>
+                            <span className={shared.mono}>{row.applicationNo}</span>
                           </small>
                         </span>
                         <span className={`${shared.tag} ${admissionTone(row.status)}`}>{row.status}</span>
@@ -778,9 +784,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                     ))}
                   </ul>
                   <div className={styles.cardFoot}>
-                    <Link href="/admissions/requests">
-                      All admission requests <ArrowRight size={14} />
-                    </Link>
+                    <Link href="/admissions/requests">All admission requests</Link>
                   </div>
                 </>
               ) : (
@@ -800,7 +804,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                 <p className={styles.cardLabel}>Ledger</p>
                 <h2 className={styles.cardTitle}>Dues and recent payments</h2>
               </div>
-              <span className={styles.pillCounter}>{data.fees.openCount} open invoice(s)</span>
+              <span className={styles.pillCounter}>{data.fees.openCount} open invoices</span>
             </div>
 
             <div className={styles.splitGrid}>
@@ -813,7 +817,8 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                         <span className={styles.listMain}>
                           <strong>{row.name || "—"}</strong>
                           <small>
-                            {row.className || "No class"} · <span className={shared.mono}>{row.invoiceNo}</span>
+                            <span>{row.className || "No class"}</span>
+                            <span className={shared.mono}>{row.invoiceNo}</span>
                           </small>
                         </span>
                         <span className={styles.amount}>{money(row.balance)}</span>
@@ -837,7 +842,10 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                       <li key={row.id}>
                         <span className={styles.listMain}>
                           <strong>{money(row.amount)}</strong>
-                          <small className={styles.nowrap}>{stamp(row.receivedAt)} · {row.method}</small>
+                          <small className={styles.nowrap}>
+                            <span>{stamp(row.receivedAt)}</span>
+                            <span>{row.method}</span>
+                          </small>
                         </span>
                         <span className={styles.listMain}>
                           <strong>{row.studentName || row.invoiceNo || "—"}</strong>
@@ -867,7 +875,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                   <p className={styles.cardLabel}>Operations</p>
                   <h2 className={styles.cardTitle}>School pulse</h2>
                 </div>
-                <span className={styles.pillCounter}>{m.openTasks} open task(s)</span>
+                <span className={styles.pillCounter}>{m.openTasks} open tasks</span>
               </div>
 
               <dl className={styles.statGrid}>
@@ -1025,7 +1033,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                               <strong>{student.name}</strong>
                               <small>
                                 <span className={shared.mono}>{student.admissionNo}</span>
-                                {student.guardianMobile ? ` · ${student.guardianMobile}` : ""}
+                                {student.guardianMobile ? <span>{student.guardianMobile}</span> : null}
                               </small>
                             </span>
                           </div>
@@ -1060,7 +1068,10 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                           ) : (
                             <div className={styles.stackText}>
                               <strong>{student.attendancePercent}%</strong>
-                              <small>{student.attendanceMarked} record(s){student.absent ? ` · ${student.absent} absent` : ""}</small>
+                              <small>
+                                <span>{student.attendanceMarked} marked</span>
+                                {student.absent ? <span>{student.absent} absent</span> : null}
+                              </small>
                             </div>
                           )}
                         </td>
@@ -1151,7 +1162,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                   </div>
                   {restricted ? null : (
                     <Link className={styles.btnGhost} href="/manage-attendance/attendance-reports">
-                      Full report <ArrowRight size={14} />
+                      Full report
                     </Link>
                   )}
                 </div>
@@ -1162,8 +1173,8 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                   <span>Students today</span>
                   <strong>{report.today.student.marked} marked</strong>
                   <small>
-                    {report.today.student.present} present · {report.today.student.absent} absent
-                    {report.today.student.leave ? ` · ${report.today.student.leave} on leave` : ""}
+                    {report.today.student.present} present, {report.today.student.absent} absent
+                    {report.today.student.leave ? `, ${report.today.student.leave} on leave` : ""}
                   </small>
                 </div>
                 {restricted ? null : (
@@ -1171,8 +1182,8 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                     <span>Staff today</span>
                     <strong>{report.today.staff.marked} marked</strong>
                     <small>
-                      {report.today.staff.present} present · {report.today.staff.absent} absent
-                      {report.today.staff.duty ? ` · ${report.today.staff.duty} on duty` : ""}
+                      {report.today.staff.present} present, {report.today.staff.absent} absent
+                      {report.today.staff.duty ? `, ${report.today.staff.duty} on duty` : ""}
                     </small>
                   </div>
                 )}
@@ -1181,7 +1192,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                   <strong>{report.today.student.marked ? `${report.today.student.rate}%` : "Not marked"}</strong>
                   <small>
                     {report.today.student.marked
-                      ? `Students · ${report.today.staff.marked ? `${report.today.staff.rate}% staff` : "no staff register"}`
+                      ? `Students marked${report.today.staff.marked ? `, staff ${report.today.staff.rate}%` : ", no staff register"}`
                       : "Mark the register to see live numbers"}
                   </small>
                 </div>
@@ -1189,7 +1200,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                   <span>Range</span>
                   <strong>{report.ranges[range].label}</strong>
                   <small>
-                    {report.ranges[range].totals.total.marked} record(s) · {report.ranges[range].totals.total.rate}% attendance
+                    {report.ranges[range].totals.total.marked} records, {report.ranges[range].totals.total.rate}% attendance
                   </small>
                 </div>
               </div>
@@ -1220,7 +1231,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                 <div className={styles.splitGrid}>
                   <article className={styles.subCard}>
                     <h3>Student attendance</h3>
-                    <p>{report.ranges[range].totals.student.marked} record(s) in {report.ranges[range].label.toLowerCase()}</p>
+                    <p>{report.ranges[range].totals.student.marked} records in {report.ranges[range].label.toLowerCase()}</p>
                     <dl className={styles.miniStats}>
                       <div>
                         <dt>Present</dt>
@@ -1257,14 +1268,14 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                       <p className={styles.mutedText}>No student register marked today.</p>
                     )}
                     <Link className={styles.textLink} href={restricted ? "/portal" : "/attendance"}>
-                      Open student attendance <ArrowRight size={13} />
+                      Open student attendance
                     </Link>
                   </article>
 
                   {restricted ? null : (
                     <article className={styles.subCard}>
                       <h3>Staff attendance</h3>
-                      <p>{report.ranges[range].totals.staff.marked} record(s) in {report.ranges[range].label.toLowerCase()}</p>
+                      <p>{report.ranges[range].totals.staff.marked} records in {report.ranges[range].label.toLowerCase()}</p>
                       <dl className={styles.miniStats}>
                         <div>
                           <dt>Present</dt>
@@ -1301,7 +1312,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
                         <p className={styles.mutedText}>No staff register marked today.</p>
                       )}
                       <Link className={styles.textLink} href="/manage-attendance/staff-attendance">
-                        Open staff attendance <ArrowRight size={13} />
+                        Open staff attendance
                       </Link>
                     </article>
                   )}
@@ -1310,6 +1321,7 @@ export default function DashboardView({ page }: { page: PageSpec }) {
             </section>
           ) : null}
         </div>
+        </>
       ) : null}
     </section>
   );

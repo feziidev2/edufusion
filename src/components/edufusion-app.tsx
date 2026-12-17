@@ -417,10 +417,18 @@ export default function EduFusionApp({ page, sessionRole, sessionUser, modules }
           ) : null}
           <nav className="nav-list" aria-label="Primary navigation" id="primary-sidebar-nav">
             {role === "admin" ? (
-              <SidebarNav search={menuSearch} granted={modules ?? null} onNavigate={() => { setDrawerOpen(false); setMenuSearch(""); }} />
+              <SidebarNav rail={rail} search={menuSearch} granted={modules ?? null} onNavigate={() => { setDrawerOpen(false); setMenuSearch(""); }} />
             ) : (
               portalNav[role as "teacher" | "student" | "parent"]?.map((label) => (
-                <Link className={`nav-item ${label === page.active ? "active" : ""}`} href={page.path} key={label} onMouseDown={(e) => e.preventDefault()} scroll={false}>
+                <Link
+                  aria-label={rail ? label : undefined}
+                  className={`nav-item ${label === page.active ? "active" : ""}`}
+                  href={page.path}
+                  key={label}
+                  onMouseDown={(e) => e.preventDefault()}
+                  scroll={false}
+                  title={rail ? label : undefined}
+                >
                   <BookOpen size={16} />
                   <span className="nav-label">{label}</span>
                 </Link>
@@ -1678,7 +1686,7 @@ const menuSearchEntries = (function collect(items: MenuItem[], parents: string[]
   );
 })(menuItems);
 
-function SidebarNav({ onNavigate, search, granted }: { onNavigate: () => void; search: string; granted?: string[] | null }) {
+function SidebarNav({ onNavigate, search, granted, rail }: { onNavigate: () => void; search: string; granted?: string[] | null; rail?: boolean }) {
   const pathname = usePathname() || "";
   const [opened, setOpened] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -1825,6 +1833,7 @@ function SidebarNav({ onNavigate, search, granted }: { onNavigate: () => void; s
           onToggle={toggle}
           open={open}
           pathname={pathname}
+          rail={rail}
         />
       ))}
     </>
@@ -1839,6 +1848,7 @@ function NavTreeNode({
   pathname,
   badges,
   badgeTitles,
+  rail,
 }: {
   item: MenuItem;
   depth?: number;
@@ -1848,14 +1858,24 @@ function NavTreeNode({
   pathname: string;
   badges: Record<string, number>;
   badgeTitles: Record<string, string>;
+  rail?: boolean;
 }) {
   const Icon = item.icon ?? BookOpen;
   const children = item.children ?? [];
   const badge = badges[item.href];
+  const router = useRouter();
 
   if (!children.length) {
     return (
-      <Link className={`nav-item ${pathname === item.href ? "active" : ""}`} href={item.href} onClick={onNavigate} onMouseDown={(e) => e.preventDefault()} scroll={false} title={badgeTitles[item.href]}>
+      <Link
+        aria-label={rail ? item.label : undefined}
+        className={`nav-item ${pathname === item.href ? "active" : ""}`}
+        href={item.href}
+        onClick={onNavigate}
+        onMouseDown={(e) => e.preventDefault()}
+        scroll={false}
+        title={badgeTitles[item.href] ?? (rail ? item.label : undefined)}
+      >
         <Icon size={16} />
         <span className="nav-label">{item.label}</span>
         {badge ? <em className="nav-badge" title={badgeTitles[item.href]}>{badge}</em> : null}
@@ -1868,9 +1888,20 @@ function NavTreeNode({
   return (
     <div className={`nav-group ${expanded ? "open" : ""}`}>
       <button
-        aria-expanded={expanded}
+        aria-expanded={rail ? undefined : expanded}
+        aria-label={rail ? item.label : undefined}
         className={`nav-item ${menuContainsPath(pathname, item) ? "branch-active" : ""}`}
-        onClick={() => onToggle(item.href)}
+        /* In the rail the children are hidden, so the icon opens that
+           section's own page instead of an invisible tree. */
+        onClick={() => {
+          if (rail) {
+            router.push(item.href);
+            onNavigate();
+            return;
+          }
+          onToggle(item.href);
+        }}
+        title={rail ? item.label : undefined}
         type="button"
       >
         <Icon size={16} />
@@ -1890,6 +1921,7 @@ function NavTreeNode({
               onToggle={onToggle}
               open={open}
               pathname={pathname}
+              rail={rail}
             />
           ))}
         </div>
@@ -1962,7 +1994,12 @@ function Topbar({ query, setQuery, onMenu, onToggleRail, user }: { query: string
         const hit = item.href === pathname || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
         if (hit) return [item.label];
         const deeper = walk(item.children ?? []);
-        if (deeper.length) return [item.label, ...deeper];
+        if (deeper.length) {
+          // A group may contain a page with the same label (e.g. "Staff
+          // Management" > "Staff Management") — collapse the repeat so the
+          // breadcrumb doesn't show the same crumb twice.
+          return deeper[0] === item.label ? deeper : [item.label, ...deeper];
+        }
       }
       return [];
     };
@@ -1979,8 +2016,8 @@ function Topbar({ query, setQuery, onMenu, onToggleRail, user }: { query: string
       <button className="icon-btn rail-toggle desktop-only" aria-label="Toggle navigation" onClick={onToggleRail} type="button"><Menu size={19} /></button>
       <nav className="crumbs" aria-label="Breadcrumb">
         <span className="crumbRoot">EduFusion</span>
-        {trail.map((label) => (
-          <span className="crumbItem" key={label}>
+        {trail.map((label, index) => (
+          <span className="crumbItem" key={`${label}-${index}`}>
             <ChevronRight size={13} aria-hidden="true" />
             {label}
           </span>

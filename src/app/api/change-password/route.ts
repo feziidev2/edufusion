@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query as dbQuery } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { corsPreflight, corsResponse } from "@/lib/cors";
 import { text } from "@/lib/fee-rules";
 import bcrypt from "bcryptjs";
 
@@ -40,6 +41,18 @@ function validatePassword(pw: string): string | null {
 }
 
 export async function GET(request: Request) {
+  return corsResponse(request, await getHandler());
+}
+
+export async function POST(request: Request) {
+  return corsResponse(request, await postHandler(request));
+}
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request) ?? new Response(null, { status: 405 });
+}
+
+async function getHandler() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
@@ -62,7 +75,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function postHandler(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const actor = user.name || user.email || "office";

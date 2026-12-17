@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CirclePlay, LogIn, Search, Video } from "lucide-react";
 import LiveClassRoom from "@/components/live-class-room";
 import styles from "@/app/live/join/[code]/join.module.css";
@@ -52,6 +52,67 @@ export default function LiveJoinPanel({ initialCode = "" }: { initialCode?: stri
   const [joined, setJoined] = useState<JoinResult | null>(null);
   const [resolvedCode, setResolvedCode] = useState<string>("");
 
+  /* The mobile app joins first (it already knows the student), then opens
+     this page inside its own classroom screen with ?ticket=...&embed=1.
+     The ticket is the proof the join route issued, so the room opens
+     straight away instead of asking for the admission number again — and
+     leaving the room tells the app, which shows its own screen again. */
+  const [ticketRoom, setTicketRoom] = useState<{
+    ticket: string;
+    name: string;
+    title: string;
+    teacherName: string;
+    kind: "class" | "call";
+    roomCode: string;
+  } | null>(null);
+  const [ticketLoading, setTicketLoading] = useState(false);
+  const [ticketError, setTicketError] = useState("");
+  const [embedded, setEmbedded] = useState(false);
+  const [ticketLeft, setTicketLeft] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ticket = params.get("ticket") || "";
+    setEmbedded(params.get("embed") === "1");
+    if (!ticket) return;
+    let active = true;
+    setTicketLoading(true);
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/lms/live-classes/room?code=${encodeURIComponent(initialCode)}&ticket=${encodeURIComponent(ticket)}`,
+          { cache: "no-store" },
+        );
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "This classroom link has expired. Please join again.");
+        if (!active) return;
+        setTicketRoom({
+          ticket,
+          name: String(payload.viewer?.name || "Student"),
+          title: String(payload.class?.title || "Live class"),
+          teacherName: String(payload.class?.teacherName || ""),
+          kind: payload.class?.kind === "call" ? "call" : "class",
+          roomCode: String(payload.class?.roomCode || initialCode),
+        });
+      } catch (err) {
+        if (active) setTicketError(err instanceof Error ? err.message : "The classroom could not be opened.");
+      } finally {
+        if (active) setTicketLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [initialCode]);
+
+  const leaveTicketRoom = () => {
+    setTicketRoom(null);
+    if (embedded) {
+      type HostBridge = { ReactNativeWebView?: { postMessage: (message: string) => void } };
+      (window as unknown as HostBridge).ReactNativeWebView?.postMessage("ef-live-leave");
+      window.parent?.postMessage("ef-live-leave", "*");
+      setTicketLeft(true);
+    }
+  };
+
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [searched, setSearched] = useState(false);
@@ -93,6 +154,51 @@ export default function LiveJoinPanel({ initialCode = "" }: { initialCode?: stri
       setBusy(false);
     }
   };
+
+  if (ticketLeft) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.card}>
+          <h1>You left the classroom</h1>
+          <p>Close this screen to go back to the app.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (ticketRoom) {
+    return (
+      <div className={embedded ? `${styles.page} ${styles.pageEmbedded}` : styles.page}>
+        {embedded ? null : (
+          <header className={styles.head}>
+            <span className={styles.brand}>EduFusion Suite</span>
+            <span className={styles.className}>{ticketRoom.title} · {ticketRoom.teacherName}</span>
+          </header>
+        )}
+        <LiveClassRoom
+          canManage={false}
+          code={ticketRoom.roomCode}
+          kind={ticketRoom.kind}
+          name={ticketRoom.name}
+          onClose={leaveTicketRoom}
+          role="student"
+          ticket={ticketRoom.ticket}
+        />
+      </div>
+    );
+  }
+
+  if (ticketLoading || ticketError) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.card}>
+          <h1>{ticketError ? "The classroom could not be opened" : "Opening the classroom…"}</h1>
+          <p>{ticketError || "One moment, we are putting you in your class."}</p>
+          {ticketError ? <p className={styles.error} role="alert">{ticketError}</p> : null}
+        </div>
+      </div>
+    );
+  }
 
   if (joined) {
     return (

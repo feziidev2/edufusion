@@ -300,6 +300,9 @@ a {
   border-radius: 8px;
   color: white;
   display: inline-flex;
+  /* Never let a flex parent squash the tile — in the rail the mark must
+     stay a full, readable square. */
+  flex: none;
   height: 42px;
   justify-content: center;
   width: 42px;
@@ -334,6 +337,8 @@ a {
   align-items: center;
   border-bottom: 0;
   display: flex;
+  /* The head keeps its natural height; the nav list is what scrolls. */
+  flex: none;
   gap: 10px;
   min-height: 0;
   padding: 16px 16px 10px;
@@ -3058,7 +3063,11 @@ progress {
     grid-template-columns: minmax(0, 1fr);
     justify-items: stretch;
     padding: 10px 6px;
+    /* A 72px rail has no room for a scrollbar track. */
+    scrollbar-width: none;
   }
+
+  .app-shell.rail .nav-list::-webkit-scrollbar { width: 0; }
 
   .app-shell.rail .sidebar-menu-search { padding: 8px 6px 0; }
   .app-shell.rail .sidebar-menu-search-field { display: none; }
@@ -3071,13 +3080,25 @@ progress {
   }
 
   .app-shell.rail .nav-item {
-    gap: 2px;
+    gap: 0;
     justify-content: center;
     padding: 8px 4px;
+    position: relative;
   }
 
+  /* The caret opens a tree that is hidden in the rail, so the icon owns the
+     whole target and the count sits on its corner. */
   .app-shell.rail .nav-caret {
-    margin-left: 0;
+    display: none;
+  }
+
+  .app-shell.rail .nav-badge {
+    font-size: 9px;
+    line-height: 1.2;
+    padding: 1px 4px;
+    position: absolute;
+    right: 2px;
+    top: 2px;
   }
 
   .app-shell.rail .nav-children {
@@ -3086,21 +3107,34 @@ progress {
 
   .app-shell.rail .sidebar-head {
     flex-direction: column;
-    gap: 8px;
-    justify-content: center;
-    padding: 10px 4px;
+    gap: 10px;
+    justify-content: flex-start;
+    padding: 12px 4px 10px;
   }
 
   .app-shell.rail .sidebar-head strong {
     display: none;
   }
 
+  /* The mark keeps its full square at the top of the rail, and the toggle
+     sits directly under it as a 34px target. */
+  .app-shell.rail .sidebar-head .logo {
+    height: 34px;
+    width: 34px;
+  }
+
   .app-shell.rail .rail-toggle {
+    flex: none;
+    height: 34px;
     margin-left: 0;
+    width: 34px;
   }
 
   .app-shell.rail .sidebar-user {
+    flex: none;
     justify-content: center;
+    margin: auto 6px 10px;
+    padding: 10px;
   }
 
   .app-shell.rail .sidebar-user > div:last-child {
@@ -5830,6 +5864,251 @@ progress {
     justify-content: center;
   }
 }
+/* ===== Admit Wizard — taste-skill creative pass (hero entrance, step rail, press layer) ===== */
+
+.main-area:has(> .admit-wizard) {
+  background:
+    radial-gradient(55% 45% at 88% -5%, rgba(49, 129, 109, 0.1), transparent 65%),
+    radial-gradient(45% 40% at 2% 108%, rgba(29, 49, 75, 0.08), transparent 60%),
+    #eef4f3;
+}
+
+.admit-wizard {
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+/* Hero: deeper navy-to-teal ground, dots gather at the top-right */
+.admit-wizard .wizard-header {
+  background:
+    radial-gradient(ellipse at 93% 113%, #31816d, transparent 65%),
+    radial-gradient(120% 150% at 92% -30%, rgba(45, 212, 191, 0.36), transparent 58%),
+    linear-gradient(116deg, #1d314b, #235858);
+  padding: 22px 26px 16px;
+}
+
+.admit-wizard .wizard-header::after {
+  background-image: radial-gradient(rgba(215, 245, 236, 0.5) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse at 100% 0%, black 25%, transparent 72%);
+  opacity: 0.5;
+}
+
+.admit-wizard .wizard-title p.wizard-eyebrow {
+  color: #cbf2e6;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin: 0 0 3px;
+}
+
+.admit-wizard .wizard-title h1 {
+  font-size: 26px;
+}
+
+.admit-wizard .wizard-title p.wizard-step-line {
+  color: #a7f3ee;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 5px 0 0;
+}
+
+.admit-wizard .wizard-title p.wizard-subtitle {
+  color: rgba(224, 253, 250, 0.74);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  margin: 3px 0 0;
+  max-width: 560px;
+}
+
+.admit-wizard .wizard-hero-side {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admit-wizard .wizard-percent {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  margin: 0;
+}
+
+.admit-wizard .wizard-percent small {
+  color: rgba(203, 242, 230, 0.72);
+  font-size: 10px;
+  font-weight: 600;
+  margin-left: 1px;
+}
+
+/* Progress hairline under the hero row (transform only, never width) */
+.admit-wizard .wizard-progress {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  height: 4px;
+  margin-top: 16px;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+.admit-wizard .wizard-progress span {
+  background: linear-gradient(90deg, #2dd4bf, #5eead4);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+}
+
+/* Step rail: icon medallions on one line */
+.admit-wizard .wizard-steps {
+  margin-top: 14px;
+}
+
+.admit-wizard .wizard-steps li .step-no {
+  height: 34px;
+  width: 34px;
+}
+
+.admit-wizard .wizard-steps li:not(:last-child)::after {
+  left: calc(50% + 22px);
+  right: calc(-50% + 22px);
+  top: 16px;
+}
+
+.admit-wizard .wizard-steps li.current .step-no {
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.18), 0 8px 16px -8px rgba(0, 0, 0, 0.7);
+}
+
+.admit-wizard .wizard-steps .step-label {
+  font-size: 11px;
+}
+
+/* Entrance: hero arrives once on load, then stands (skill: about 1.1 s, ease-out) */
+@keyframes wizard-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.admit-wizard .wizard-badge,
+.admit-wizard .wizard-hero-side {
+  animation: wizard-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+
+.admit-wizard .wizard-title > * {
+  animation: wizard-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.admit-wizard .wizard-title > :nth-child(2) { animation-delay: 0.06s; }
+.admit-wizard .wizard-title > :nth-child(3) { animation-delay: 0.12s; }
+.admit-wizard .wizard-title > :nth-child(4) { animation-delay: 0.18s; }
+
+.admit-wizard .wizard-progress {
+  animation: wizard-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+}
+
+.admit-wizard .wizard-steps li {
+  animation: wizard-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(240ms + var(--i, 0) * 45ms);
+}
+
+/* Panel swap on step change: one short settle, click-driven only */
+@keyframes wizard-panel-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.admit-wizard .wizard-panel {
+  animation: wizard-panel-in 0.2s ease-out both;
+}
+
+/* Form refinements: 3px focus ring, cards lift 2px on hover */
+.admit-wizard .student-details-grid input:focus,
+.admit-wizard .student-details-grid select:focus,
+.admit-wizard .student-details-grid textarea:focus {
+  box-shadow: 0 0 0 3px rgba(6, 166, 169, 0.14);
+}
+
+.admit-wizard .student-details-more {
+  transition: border-color 0.16s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.admit-wizard .student-details-more:hover {
+  transform: translateY(-2px);
+}
+
+.admit-wizard .student-details-more summary {
+  cursor: pointer;
+}
+
+.admit-wizard .student-details-more summary:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid #06a6a9;
+  outline-offset: 2px;
+}
+
+.admit-wizard .student-form-section h3 {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.admit-wizard .student-form-section h3::before {
+  background: #0f766e;
+  border-radius: 2px;
+  content: "";
+  flex: 0 0 auto;
+  height: 8px;
+  transform: rotate(45deg);
+  width: 8px;
+}
+
+/* Footer press layer: step up on hover, sink on press, arrow travels 3px */
+.admit-wizard .wizard-footer .btn.secondary:hover:not(:disabled) {
+  border-color: #b9d4d8;
+  transform: translateY(-1px);
+}
+
+.admit-wizard .wizard-footer .btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: 0.09s;
+}
+
+.admit-wizard .wizard-footer .btn .wizard-arrow {
+  transition: transform 0.15s ease;
+}
+
+.admit-wizard .wizard-footer .btn.primary:hover:not(:disabled) .wizard-arrow {
+  transform: translateX(3px);
+}
+
+@media (max-width: 720px) {
+  .admit-wizard .wizard-title p.wizard-subtitle { display: none; }
+  .admit-wizard .wizard-percent { display: none; }
+  .admit-wizard .wizard-steps li .step-no { height: 32px; width: 32px; }
+  .admit-wizard .wizard-steps li:not(:last-child)::after { top: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admit-wizard .wizard-badge,
+  .admit-wizard .wizard-hero-side,
+  .admit-wizard .wizard-title > *,
+  .admit-wizard .wizard-progress,
+  .admit-wizard .wizard-steps li,
+  .admit-wizard .wizard-panel {
+    animation: none;
+  }
+  .admit-wizard .wizard-progress span { transition: none; }
+  .admit-wizard .student-details-more:hover,
+  .admit-wizard .wizard-footer .btn:hover:not(:disabled),
+  .admit-wizard .wizard-footer .btn:active:not(:disabled) { transform: none; }
+}
+
 /* ---------- Student Birthdays (PRD module 04) ---------- */
 
 /* Inline label + control used in the toolbar above the batch history. */
