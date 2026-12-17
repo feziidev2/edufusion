@@ -542,11 +542,28 @@ type StudentRemarkRow = {
     status: string;
     reviewNote: string;
   } | null;
-  peers: { teacherName: string; subjectName: string; status: string }[];
+  peers: {
+    teacherName: string;
+    subjectName: string;
+    status: string;
+    classRemarks: string;
+    strengths: string;
+    improvements: string;
+  }[];
 };
 
 /** Published-family statuses, as the web remarks routes turn parent visibility on. */
 const REMARK_PARENT_VISIBLE_STATUS = ["Published", "Locked"];
+
+/**
+ * ONE parentVisible definition for BOTH endpoints and BOTH kinds (R9):
+ * status IN ('Published','Locked') AND approved-remark count for the source > 0.
+ * The web exam route defines no parentVisible predicate, so the exam kind uses
+ * this same shape as a documented controller-approved extension mirroring the
+ * web test listing gate (not the web test detail's status-only variant).
+ */
+const remarkParentVisible = (status: string, approvedCount: number) =>
+  REMARK_PARENT_VISIBLE_STATUS.includes(status) && approvedCount > 0;
 
 const remarkSectionsOf = (row: Row) => text(row.section_names).split(",").map((value) => value.trim()).filter(Boolean);
 
@@ -556,11 +573,16 @@ function remarkInScope(classes: TeacherClass[], classNameRaw: string, sectionNam
   return classes.some((entry) => entry.className === className && (!sectionNames.length || sectionNames.includes(entry.sectionName)));
 }
 
-/** Sections whose rosters make up a test/exam: its own sections, or the taught ones when none are named. */
+/**
+ * Sections whose rosters make up a test/exam (R10): source sections ∩ the
+ * sections this teacher actually teaches for that class; when the source
+ * names no sections, the teacher's sections for that class.
+ */
 function remarkRosterSections(classes: TeacherClass[], classNameRaw: string, sectionNames: string[]) {
-  if (sectionNames.length) return sectionNames;
   const className = normalizeClass(classNameRaw);
-  return classes.filter((entry) => entry.className === className).map((entry) => entry.sectionName);
+  const taught = classes.filter((entry) => entry.className === className).map((entry) => entry.sectionName);
+  if (!sectionNames.length) return taught;
+  return sectionNames.filter((sectionName) => taught.includes(sectionName));
 }
 
 async function remarksView(staff: StaffRow | null, user: SessionUser) {
@@ -568,11 +590,11 @@ async function remarksView(staff: StaffRow | null, user: SessionUser) {
   const [tests, exams] = await Promise.all([
     query<Row>(
       `SELECT id, test_no, name, class_name, section_names, subject_name, assessment_date, status
-         FROM tests WHERE is_archived = 0 ORDER BY assessment_date DESC, id DESC LIMIT 200`,
+         FROM tests WHERE is_archived = 0 AND status IN ('Marks Open','Under Review','Approved','Published','Locked') ORDER BY assessment_date DESC, id DESC LIMIT 200`,
     ),
     query<Row>(
       `SELECT id, exam_no, name, class_name, section_names, subject_name, assessment_date, status
-         FROM exams WHERE is_archived = 0 ORDER BY assessment_date DESC, id DESC LIMIT 200`,
+         FROM exams WHERE is_archived = 0 AND status IN ('Marks Open','Under Review','Approved','Published','Locked') ORDER BY assessment_date DESC, id DESC LIMIT 200`,
     ),
   ]);
 
@@ -580,9 +602,10 @@ async function remarksView(staff: StaffRow | null, user: SessionUser) {
   const addItem = async (kind: "test" | "exam", row: Row) => {
     const className = normalizeClass(text(row.class_name));
     const sectionNames = remarkSectionsOf(row);
+    const rosterSections = remarkRosterSections(classes, className, sectionNames);
     const seen = new Set<number>();
     let studentsTotal = 0;
-    for (const sectionName of remarkRosterSections(classes, className, sectionNames)) {
+    for (const sectionName of rosterSections) {
       for (const student of await rosterOf(className, sectionName)) {
         if (!seen.has(student.id)) { seen.add(student.id); studentsTotal += 1; }
       }
@@ -620,15 +643,13 @@ async function remarksView(staff: StaffRow | null, user: SessionUser) {
       name: text(row.name),
       refNo: text(kind === "test" ? row.test_no : row.exam_no),
       className,
-      sectionName: sectionNames[0] || "",
+      sectionName: rosterSections[0] || "",
       subjectName: text(row.subject_name),
       date: pktDay(row.assessment_date),
       status,
-      // Web test listing: Published/Locked AND at least one approved
-      // remark. The exam remarks listing exposes no flag, but the parent
-      // results hub only shows exam remarks from a Published/Locked exam
-      // and only Approved rows, so the same gate applies to exams here.
-      parentVisible: REMARK_PARENT_VISIBLE_STATUS.includes(status) && approvedTotal > 0,
+      // R9: the single shared gate (see remarkParentVisible) — same for
+      // queue and detail, for tests and exams alike.
+      parentVisible: remarkParentVisible(status, approvedTotal),
       studentsTotal,
       mine,
       peers,
@@ -673,9 +694,10 @@ async function remarkDetailView(staff: StaffRow | null, user: SessionUser, param
   if (!remarkInScope(classes, className, sectionNames)) {
     return json({ error: `This ${noun} is not for any class you teach.` }, 403);
   }
+  const rosterSections = remarkRosterSections(classes, className, sectionNames);
   const seen = new Set<number>();
   const roster: RosterStudent[] = [];
-  for (const sectionName of remarkRosterSections(classes, className, sectionNames)) {
+  for (const sectionName of rosterSections) {
     for (const student of await rosterOf(className, sectionName)) {
       if (!seen.has(student.id)) { seen.add(student.id); roster.push(student); }
     }
@@ -714,12 +736,16 @@ async function remarkDetailView(staff: StaffRow | null, user: SessionUser, param
         status: text(mineRow.status),
         reviewNote: text(mineRow.review_note),
       } : null,
+      // R12: peers are Approved rows only (web parity), with content fields.
       peers: group
-        .filter((entry) => num(entry.entered_by_id) !== user.id)
+        .filter((entry) => num(entry.entered_by_id) !== user.id && text(entry.status) === "Approved")
         .map((entry) => ({
           teacherName: text(entry.entered_by),
           subjectName: text(entry.subject_name) || subjectName,
           status: text(entry.status),
+          classRemarks: text(entry.class_remarks),
+          strengths: text(entry.strengths),
+          improvements: text(entry.improvements),
         })),
     };
   });
@@ -729,14 +755,13 @@ async function remarkDetailView(staff: StaffRow | null, user: SessionUser, param
     name: text(row.name),
     refNo: text(kind === "test" ? row.test_no : row.exam_no),
     className,
-    sectionNames,
+    sectionNames: rosterSections,
     subjectName,
     date: pktDay(row.assessment_date),
     status,
-    // Web test detail: Published/Locked alone turns the flag on (the
-    // queue uses the stricter listing gate above). The exam detail
-    // route exposes no flag; the Published/Locked family is its gate.
-    parentVisible: REMARK_PARENT_VISIBLE_STATUS.includes(status),
+    // R9: same single gate as the queue — Published/Locked AND at least
+    // one approved remark for this source (counted from remarkRows).
+    parentVisible: remarkParentVisible(status, remarkRows.filter((entry) => text(entry.status) === "Approved").length),
     students,
   });
 }
