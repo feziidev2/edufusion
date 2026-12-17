@@ -1286,12 +1286,34 @@ async function remarkScope(user: SessionUser, staff: StaffRow | null, kind: Rema
  * (web for-particular-exam, incl. internal_notes). A submit lands as
  * status='Submitted' in the same write.
  */
-async function saveRemarkRow(kind: RemarkKind, refId: number, studentId: number, user: SessionUser, fields: RemarkFields, mode: RemarkMode): Promise<"Draft" | "Submitted"> {
+async function saveRemarkRow(kind: RemarkKind, refId: number, studentId: number, user: SessionUser, fields: RemarkFields, mode: RemarkMode): Promise<"Draft" | "Submitted" | { error: ReturnType<typeof json> }> {
   const status = mode === "submit" ? "Submitted" : "Draft";
   const actor = user.name;
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
+    // Lock + blank-submit guards run INSIDE the transaction (R15/R14),
+    // in that order: scope/roster stay outside in saveRemark, but a
+    // check here on stale state would let a concurrent write resurrect
+    // a Submitted row back to Draft. SELECT ... FOR UPDATE on the
+    // caller's row (test: own per-teacher row; exam: the sole
+    // (exam, student) row) serializes writers on that row. A submit
+    // needs a family-visible field; internalNotes alone never counts.
+    const [existingRows] = await connection.query(
+      kind === "test"
+        ? "SELECT status FROM test_remarks WHERE test_id = ? AND student_id = ? AND entered_by_id = ? LIMIT 1 FOR UPDATE"
+        : "SELECT status FROM exam_remarks WHERE exam_id = ? AND student_id = ? LIMIT 1 FOR UPDATE",
+      kind === "test" ? [refId, studentId, user.id] : [refId, studentId],
+    );
+    const existing = (existingRows as Row[])[0];
+    if (existing && ["Submitted", "Approved"].includes(text(existing.status))) {
+      await connection.rollback();
+      return { error: json({ error: "This remark is already with the office — it can only be changed from the web console." }, 409) };
+    }
+    if (mode === "submit" && !fields.classRemarks && !fields.strengths && !fields.improvements) {
+      await connection.rollback();
+      return { error: json({ error: "Write at least one remark field before submitting." }, 400) };
+    }
     const [studentRows] = await connection.query("SELECT full_name FROM students WHERE id = ? LIMIT 1", [studentId]);
     const studentName = text((studentRows as Row[])[0]?.full_name);
     const event = mode === "submit" ? "Remark submitted for review" : "Remark saved as draft";
@@ -1357,26 +1379,12 @@ async function saveRemark(user: SessionUser, staff: StaffRow | null, body: Recor
   if (!scope.roster.some((student) => student.id === studentId)) {
     return json({ error: "That student is not in this class." }, 400);
   }
-  // Lock guard: a remark already with the office must not be overwritten
-  // from the phone. test_remarks rows are per-teacher, so only the
-  // caller's own row locks; exam_remarks has a single row per
-  // (exam, student), so a Submitted/Approved row there locks for
-  // everyone (the web exam writer likewise treats any non-Draft row as
-  // read-only) — a peer's Submitted exam remark can never be stolen.
-  const [existing] = await query<Row>(
-    kind === "test"
-      ? "SELECT status FROM test_remarks WHERE test_id = ? AND student_id = ? AND entered_by_id = ? LIMIT 1"
-      : "SELECT status FROM exam_remarks WHERE exam_id = ? AND student_id = ? LIMIT 1",
-    kind === "test" ? [refId, studentId, user.id] : [refId, studentId],
-  );
-  if (existing && ["Submitted", "Approved"].includes(text(existing.status))) {
-    return json({ error: "This remark is already with the office — it can only be changed from the web console." }, 409);
-  }
-  if (mode === "submit" && !fields.classRemarks && !fields.strengths && !fields.improvements && !fields.internalNotes) {
-    return json({ error: "Write at least one remark field before submitting." }, 400);
-  }
-  const status = await saveRemarkRow(kind, refId, studentId, user, fields, mode);
-  return json({ ok: true, status });
+  // Lock + blank-submit guards live inside saveRemarkRow's transaction
+  // under SELECT ... FOR UPDATE (see there) — only scope/roster remain
+  // as outside pre-checks, preserving the guard order/messages.
+  const result = await saveRemarkRow(kind, refId, studentId, user, fields, mode);
+  if (typeof result !== "string") return result.error;
+  return json({ ok: true, status: result });
 }
 
 async function stampCheck(user: SessionUser, staff: StaffRow | null, kind: "check-in" | "check-out") {
