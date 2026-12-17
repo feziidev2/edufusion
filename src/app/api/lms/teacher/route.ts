@@ -1236,20 +1236,147 @@ async function saveMarks(user: SessionUser, body: Record<string, unknown>) {
   }
 }
 
-async function saveRemark(user: SessionUser, body: Record<string, unknown>) {
-  const examId = num(body.examId);
-  const studentId = num(body.studentId);
-  if (!examId || !studentId) return json({ error: "Choose the exam and the student." }, 400);
-  const strengths = clean(body.strengths).slice(0, 1000);
-  const improvements = clean(body.improvements).slice(0, 1000);
-  const classRemarks = clean(body.classRemarks).slice(0, 1000);
-  await db.query(
-    `INSERT INTO exam_remarks (exam_id, student_id, class_remarks, strengths, improvements, status, entered_by, entered_by_id)
-     VALUES (?, ?, ?, ?, ?, 'Draft', ?, ?)
-     ON DUPLICATE KEY UPDATE class_remarks=VALUES(class_remarks), strengths=VALUES(strengths), improvements=VALUES(improvements), entered_by=VALUES(entered_by), entered_by_id=VALUES(entered_by_id)`,
-    [examId, studentId, classRemarks, strengths, improvements, user.name, user.id],
+type RemarkKind = "test" | "exam";
+type RemarkMode = "draft" | "submit";
+type RemarkFields = { classRemarks: string; strengths: string; improvements: string; internalNotes: string };
+
+type RemarkScope =
+  | { error: ReturnType<typeof json> }
+  | { row: Row; className: string; sectionNames: string[]; rosterSections: string[]; roster: RosterStudent[]; subjectName: string };
+
+/**
+ * Scope resolution for a remark write: the source test/exam must exist and
+ * be for a class (and section) this teacher teaches — the same rule and
+ * taught-section roster intersection the queue/detail views use, so a
+ * student writable here is exactly a student shown there.
+ */
+async function remarkScope(user: SessionUser, staff: StaffRow | null, kind: RemarkKind, refId: number): Promise<RemarkScope> {
+  const noun = kind === "test" ? "test" : "exam";
+  const [row] = await query<Row>(
+    kind === "test"
+      ? "SELECT id, class_name, section_names, subject_name FROM tests WHERE id = ? AND is_archived = 0 LIMIT 1"
+      : "SELECT id, class_name, section_names, subject_name FROM exams WHERE id = ? AND is_archived = 0 LIMIT 1",
+    [refId],
   );
-  return json({ ok: true });
+  if (!row) return { error: json({ error: `That ${noun} no longer exists.` }, 404) };
+  const classes = await teacherClasses(staff, user);
+  const className = normalizeClass(text(row.class_name));
+  const sectionNames = remarkSectionsOf(row);
+  if (!remarkInScope(classes, className, sectionNames)) {
+    return { error: json({ error: `This ${noun} is not for any class you teach.` }, 403) };
+  }
+  const rosterSections = remarkRosterSections(classes, className, sectionNames);
+  const seen = new Set<number>();
+  const roster: RosterStudent[] = [];
+  for (const sectionName of rosterSections) {
+    for (const student of await rosterOf(className, sectionName)) {
+      if (!seen.has(student.id)) { seen.add(student.id); roster.push(student); }
+    }
+  }
+  return { row, className, sectionNames, rosterSections, roster, subjectName: text(row.subject_name) };
+}
+
+/**
+ * Upsert the caller's own remark row plus its audit event, in one
+ * transaction. Column lists mirror the web console writers so unique-key
+ * behaviour matches exactly: test_remarks is unique per
+ * (test, student, teacher) and clears the review stamps on save
+ * (web for-particular-test), while exam_remarks is unique per
+ * (exam, student) and its web writer updates the same field set
+ * (web for-particular-exam, incl. internal_notes). A submit lands as
+ * status='Submitted' in the same write.
+ */
+async function saveRemarkRow(kind: RemarkKind, refId: number, studentId: number, user: SessionUser, fields: RemarkFields, mode: RemarkMode): Promise<"Draft" | "Submitted"> {
+  const status = mode === "submit" ? "Submitted" : "Draft";
+  const actor = user.name;
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [studentRows] = await connection.query("SELECT full_name FROM students WHERE id = ? LIMIT 1", [studentId]);
+    const studentName = text((studentRows as Row[])[0]?.full_name);
+    const event = mode === "submit" ? "Remark submitted for review" : "Remark saved as draft";
+    if (kind === "test") {
+      const [testRows] = await connection.query("SELECT subject_name FROM tests WHERE id = ? LIMIT 1", [refId]);
+      const subjectName = text((testRows as Row[])[0]?.subject_name);
+      await connection.query(
+        `INSERT INTO test_remarks (test_id, student_id, subject_name, class_remarks, strengths, improvements, status, entered_by, entered_by_id, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+           ON DUPLICATE KEY UPDATE class_remarks = VALUES(class_remarks), strengths = VALUES(strengths), improvements = VALUES(improvements),
+             status = VALUES(status), reviewed_by = '', reviewed_at = NULL, updated_at = NOW()`,
+        [refId, studentId, subjectName, fields.classRemarks, fields.strengths, fields.improvements, status, actor, user.id],
+      );
+      await connection.query("INSERT INTO test_events (test_id, event, actor, note) VALUES (?, ?, ?, ?)",
+        [refId, event, actor, `${studentName} · ${subjectName}`.slice(0, 255)]);
+    } else {
+      await connection.query(
+        `INSERT INTO exam_remarks (class_remarks, strengths, improvements, internal_notes, status, entered_by, entered_by_id, exam_id, student_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE class_remarks = VALUES(class_remarks), strengths = VALUES(strengths), improvements = VALUES(improvements), internal_notes = VALUES(internal_notes),
+             status = VALUES(status), entered_by = VALUES(entered_by), entered_by_id = VALUES(entered_by_id), updated_at = NOW()`,
+        [fields.classRemarks, fields.strengths, fields.improvements, fields.internalNotes, status, actor, user.id, refId, studentId],
+      );
+      await connection.query("INSERT INTO exam_events (exam_id, event, actor, note) VALUES (?, ?, ?, ?)",
+        [refId, event, actor, studentName.slice(0, 255)]);
+    }
+    await connection.commit();
+    return status;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function saveRemark(user: SessionUser, staff: StaffRow | null, body: Record<string, unknown>) {
+  const kindRaw = clean(body.kind);
+  const modeRaw = clean(body.mode);
+  if (kindRaw && kindRaw !== "test" && kindRaw !== "exam") return json({ error: "Choose a valid remarks kind." }, 400);
+  if (modeRaw && modeRaw !== "draft" && modeRaw !== "submit") return json({ error: "Choose a valid save mode." }, 400);
+  // Legacy compat: the mobile Marks sheet sends {examId, studentId, ...}
+  // with no kind/mode — that is an exam draft, exactly as before (but the
+  // lock guard below now applies to it too).
+  const kind: RemarkKind = kindRaw === "test" ? "test" : "exam";
+  const mode: RemarkMode = modeRaw === "submit" ? "submit" : "draft";
+  const noun = kind === "test" ? "test" : "exam";
+  const refId = num(body.refId || body.examId);
+  const studentId = num(body.studentId);
+  if (!refId || !studentId) return json({ error: `Choose the ${noun} and the student.` }, 400);
+  // Field caps mirror the web writers: test columns are varchar(500),
+  // exam columns are text (the legacy app capped at 1,000).
+  const limit = kind === "test" ? 500 : 1000;
+  const fields: RemarkFields = {
+    classRemarks: clean(body.classRemarks).slice(0, limit),
+    strengths: clean(body.strengths).slice(0, limit),
+    improvements: clean(body.improvements).slice(0, limit),
+    internalNotes: clean(body.internalNotes).slice(0, limit),
+  };
+  // Guard order: scope → roster → lock → blank-submit.
+  const scope = await remarkScope(user, staff, kind, refId);
+  if ("error" in scope) return scope.error;
+  if (!scope.roster.some((student) => student.id === studentId)) {
+    return json({ error: "That student is not in this class." }, 400);
+  }
+  // Lock guard: a remark already with the office must not be overwritten
+  // from the phone. test_remarks rows are per-teacher, so only the
+  // caller's own row locks; exam_remarks has a single row per
+  // (exam, student), so a Submitted/Approved row there locks for
+  // everyone (the web exam writer likewise treats any non-Draft row as
+  // read-only) — a peer's Submitted exam remark can never be stolen.
+  const [existing] = await query<Row>(
+    kind === "test"
+      ? "SELECT status FROM test_remarks WHERE test_id = ? AND student_id = ? AND entered_by_id = ? LIMIT 1"
+      : "SELECT status FROM exam_remarks WHERE exam_id = ? AND student_id = ? LIMIT 1",
+    kind === "test" ? [refId, studentId, user.id] : [refId, studentId],
+  );
+  if (existing && ["Submitted", "Approved"].includes(text(existing.status))) {
+    return json({ error: "This remark is already with the office — it can only be changed from the web console." }, 409);
+  }
+  if (mode === "submit" && !fields.classRemarks && !fields.strengths && !fields.improvements && !fields.internalNotes) {
+    return json({ error: "Write at least one remark field before submitting." }, 400);
+  }
+  const status = await saveRemarkRow(kind, refId, studentId, user, fields, mode);
+  return json({ ok: true, status });
 }
 
 async function stampCheck(user: SessionUser, staff: StaffRow | null, kind: "check-in" | "check-out") {
@@ -1389,7 +1516,7 @@ async function actOnTeacher(request: Request) {
       case "publish-diary": return await publishDiary(user, body);
       case "send-diary-whatsapp": return await sendDiaryWhatsApp(staff, user, body);
       case "save-marks": return await saveMarks(user, body);
-      case "save-remark": return await saveRemark(user, body);
+      case "save-remark": return await saveRemark(user, staff, body);
       case "check-in": return await stampCheck(user, staff, "check-in");
       case "check-out": return await stampCheck(user, staff, "check-out");
       default: return json({ error: "Choose a valid teacher action." }, 400);
