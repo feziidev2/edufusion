@@ -4,8 +4,8 @@ import { getSessionUser } from "@/lib/auth";
 import { text } from "@/lib/fee-rules";
 import { schoolReportDates } from "@/lib/report-format";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { unlink } from "node:fs/promises";
+import { readStoredFile, writeCampusFile } from "@/lib/campus-storage";
 
 /**
  * Manage Student Behavior > Behavior Recording (PRD).
@@ -43,7 +43,6 @@ type Severity = (typeof SEVERITIES)[number];
 
 const VISIBILITIES = ["All teachers", "Class teachers", "Admin only"] as const;
 type Visibility = (typeof VISIBILITIES)[number];
-const evidenceDirectory = () => path.join(process.cwd(), "storage", "behavior-evidence");
 const evidenceKey = /^[0-9a-f-]{36}\.(pdf|png|jpe?g)$/i;
 const evidenceLimit = 5 * 1024 * 1024;
 const defaultRoles = (value: unknown) => String(value || "admin,staff").split(",").map((role) => role.trim());
@@ -75,7 +74,7 @@ export async function GET(request: Request) {
         if (!isAdmin && !recorder) return NextResponse.json({ error: "Evidence access is restricted." }, { status: 403 });
         const key = String(inc.attachment_path || "");
         if (!evidenceKey.test(key)) return NextResponse.json({ error: "No evidence file is available." }, { status: 404 });
-        const bytes = await readFile(path.join(evidenceDirectory(), key)).catch(() => null);
+        const bytes = await readStoredFile(["behavior-evidence"], key, String(inc.campus || "")).catch(() => null);
         if (!bytes) return NextResponse.json({ error: "Evidence file not found." }, { status: 404 });
         const filename = encodeURIComponent(String(inc.attachment_name || "Evidence")).replace(/[!'()*]/g, (value) => "%" + value.charCodeAt(0).toString(16));
         return new NextResponse(new Uint8Array(bytes), { headers: {
@@ -280,6 +279,7 @@ export async function POST(request: Request) {
 
       const connection = await db.getConnection();
       let written = false;
+      let writtenPath = "";
       try {
         await connection.beginTransaction();
 
@@ -361,8 +361,14 @@ export async function POST(request: Request) {
         const lastNo = String(seqRows[0]?.incident_no ?? "").match(/(\d+)$/)?.[1];
         const incidentNo = `BR-${year}-${String(Number(lastNo ?? 0) + 1).padStart(6, "0")}`;
         if (evidence) {
-          await mkdir(evidenceDirectory(), { recursive: true });
-          await writeFile(path.join(evidenceDirectory(), attachmentPath), evidence, { flag: "wx" });
+          // Evidence follows the student's campus folder.
+          writtenPath = await writeCampusFile(
+            String(student.campus || "Main Campus"),
+            ["behavior-evidence"],
+            attachmentPath,
+            evidence,
+            { flag: "wx" },
+          );
           written = true;
         }
 
@@ -436,7 +442,7 @@ export async function POST(request: Request) {
         });
       } catch (err) {
         await connection.rollback();
-        if (written) await unlink(path.join(evidenceDirectory(), attachmentPath)).catch(() => undefined);
+        if (written) await unlink(writtenPath).catch(() => undefined);
         throw err;
       } finally {
         connection.release();

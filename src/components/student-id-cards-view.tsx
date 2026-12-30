@@ -203,9 +203,13 @@ export default function StudentIdCardsView({ page }: { page: PageSpec }) {
     setDesignDirty(false);
     setDesignError("");
   };
-  const sendDesignImage = async (file: File) => {
+  const sendDesignImage = async (
+    file: File,
+    campus = designCampus || (filters.campus !== "All" ? filters.campus : data.campuses[0] || ""),
+  ) => {
     const form = new FormData();
     form.append("image", file);
+    if (campus) form.append("campus", campus);
     const response = await fetch("/api/student-id-card-designs", { method: "POST", body: form });
     const payload = await response.json() as { asset?: { id: string }; error?: string };
     if (!response.ok || !payload.asset) throw new Error(payload.error || "Image upload failed.");
@@ -226,12 +230,12 @@ export default function StudentIdCardsView({ page }: { page: PageSpec }) {
     setDesignBusy(true); setDesignError(""); setNotice("");
     try {
       const imported = await parseCardDesignHtml(file, await file.text());
-      const assetId = imported.background ? await sendDesignImage(imported.background) : null;
-      const backId = imported.backBackground ? await sendDesignImage(imported.backBackground) : null;
       const campus = data.campuses.includes(imported.campus)
         ? imported.campus : filters.campus !== "All" && data.campuses.includes(filters.campus)
           ? filters.campus : data.campuses[0] || "";
       if (!campus) throw new Error("Create an active campus before importing a design.");
+      const assetId = imported.background ? await sendDesignImage(imported.background, campus) : null;
+      const backId = imported.backBackground ? await sendDesignImage(imported.backBackground, campus) : null;
       setDesignId("");
       setDesignName(imported.name);
       setDesignCampus(campus);

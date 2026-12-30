@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { RowDataPacket } from "mysql2/promise";
 import { getSessionUser } from "@/lib/auth";
+import { getCampusAccess } from "@/lib/campus-access";
 import { db } from "@/lib/db";
-import { createUserAccount } from "@/lib/user-account-store";
+import { createUserAccount, UserAccountError } from "@/lib/user-account-store";
 import { validateUserInput } from "@/lib/user-account";
 import { readAllUserAccess, readUserAccess } from "@/lib/user-access-store";
 
@@ -17,13 +18,13 @@ import { readAllUserAccess, readUserAccess } from "@/lib/user-access-store";
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
-  if (user.role !== "admin") {
-    return NextResponse.json({ error: "Only administrators can view the account list." }, { status: 403 });
+  if (!(await getCampusAccess(user)).isMainAdmin) {
+    return NextResponse.json({ error: "Only the main administrator can view the account list." }, { status: 403 });
   }
 
   try {
     const [rows] = await db.query(
-      `SELECT u.id, u.name, u.email, u.role,
+      `SELECT u.id, u.name, u.email, u.role, u.staff_id AS staffId,
               (SELECT COUNT(*) FROM campus_users cu WHERE cu.user_id = u.id) AS campus_count,
               (SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ')
                  FROM campus_users cu JOIN campuses c ON c.id = cu.campus_id
@@ -39,6 +40,7 @@ export async function GET() {
         name: String(row.name),
         email: String(row.email),
         role: String(row.role),
+        staffId: row.staffId ? Number(row.staffId) : null,
         campusCount: Number(row.campus_count),
         campusScope: row.campus_names ? String(row.campus_names) : "All Campuses",
         // An account without stored grants keeps the whole application.
@@ -46,7 +48,13 @@ export async function GET() {
         modules: grant?.modules ?? [],
       };
     });
-    return NextResponse.json({ users }, { headers: { "Cache-Control": "private, no-store" } });
+    const [staff] = await db.query(`SELECT s.id,s.employee_id AS employeeId,
+      TRIM(CONCAT(s.first_name,' ',COALESCE(s.last_name,''))) AS name,COALESCE(s.email,'') AS email,s.campus,
+      EXISTS(SELECT 1 FROM users u WHERE u.staff_id=s.id OR (s.email IS NOT NULL AND s.email<>'' AND LOWER(u.email)=LOWER(s.email))) AS hasAccount
+      FROM staff s WHERE s.status IN ('Active','Probation','On Leave')
+      AND NOT EXISTS (SELECT 1 FROM recycle_bin r WHERE r.record_type='staff' AND r.record_id=s.id AND r.restored_at IS NULL)
+      ORDER BY s.first_name,s.last_name,s.id`);
+    return NextResponse.json({ users, staffOptions: (staff as RowDataPacket[]).map(row=>({...row,id:Number(row.id),hasAccount:Boolean(row.hasAccount)})) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("User list failed:", error);
     return NextResponse.json({ error: "The account list could not be loaded." }, { status: 500 });
@@ -63,8 +71,8 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "admin") {
-    return NextResponse.json({ error: "Only administrators can add accounts." }, { status: 403 });
+  if (!(await getCampusAccess(user)).isMainAdmin) {
+    return NextResponse.json({ error: "Only the main administrator can add accounts." }, { status: 403 });
   }
 
   let body: Record<string, unknown>;
@@ -73,6 +81,7 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "The request could not be read." }, { status: 400 });
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({error:"Enter valid account details."},{status:400});
 
   const validated = validateUserInput(body);
   if (!validated.ok) {
@@ -91,6 +100,7 @@ export async function POST(request: Request) {
           name: created.name,
           email: created.email,
           role: created.role,
+          staffId: created.staffId ?? null,
           campusScope: created.campusScope,
           restricted: access.restricted,
           modules: access.modules,
@@ -99,6 +109,7 @@ export async function POST(request: Request) {
       { status: 200 },
     );
   } catch (error) {
+    if (error instanceof UserAccountError) return NextResponse.json({error:error.message},{status:error.status});
     const message = error instanceof Error ? error.message : "The account could not be created.";
     const duplicate = /already registered/i.test(message);
     if (!duplicate) console.error("Account creation failed:", message);

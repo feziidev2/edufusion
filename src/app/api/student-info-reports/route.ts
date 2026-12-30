@@ -161,7 +161,7 @@ async function documentState(admissionNos: string[]): Promise<Map<string, { uplo
   return map;
 }
 
-/** GET /api/student-info-reports â€” filter options, columns and permissions. */
+/** GET /api/student-info-reports — filter options, columns and permissions. */
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -286,7 +286,7 @@ export async function POST(request: Request) {
         if (!buckets.has(key)) {
           buckets.set(key, {
             className: row.className || "Unassigned",
-            section: row.section || "â€”",
+            section: row.section || "—",
             total: 0, male: 0, female: 0, other: 0,
             age0to5: 0, age6to10: 0, age11to15: 0, age16plus: 0,
           });
@@ -321,7 +321,7 @@ export async function POST(request: Request) {
       if (filters.admissionTo) { conditions.push("s.admission_date <= ?"); values.push(filters.admissionTo); }
 
       const enrollmentWhere = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-      // Every enrollment row, not just the active one â€” that is the history.
+      // Every enrollment row, not just the active one — that is the history.
       rows = (await db.query(
         `SELECT s.admission_no AS admissionNo, s.full_name AS name,
                 en.session_name AS sessionName, en.class_name AS className,

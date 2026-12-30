@@ -34,6 +34,7 @@ import styles from "./add-user-view.module.css";
  */
 
 type Account = {
+  staffId?: number | null;
   id: number;
   name: string;
   email: string;
@@ -46,9 +47,10 @@ type Account = {
 
 type Created = { id: number; name: string; email: string; role: string; campusScope: string; modules?: string[] };
 
-type Draft = { name: string; email: string; password: string; role: string; campusScope: string; modules: string[] };
+type StaffOption = { id: number; employeeId: string; name: string; email: string; campus: string; hasAccount: boolean };
+type Draft = { accountType: "staff" | "not_staff"; staffId: number | null; emailMode: "existing" | "new"; name: string; email: string; password: string; role: string; campusScope: string; modules: string[] };
 
-const EMPTY: Draft = { name: "", email: "", password: "", role: "admin", campusScope: "All Campuses", modules: [...ACCESS_SECTION_KEYS] };
+const EMPTY: Draft = { accountType: "not_staff", staffId: null, emailMode: "existing", name: "", email: "", password: "", role: "admin", campusScope: "All Campuses", modules: [...ACCESS_SECTION_KEYS] };
 
 const ACCESS_OPTIONS = [
   {
@@ -73,6 +75,8 @@ function randomPassword() {
 export default function AddUserView({ page }: { page: PageSpec }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [staffOptions, setStaffOptions] = useState<StaffOption[]>([]);
+  const selectedStaff = staffOptions.find(staff => staff.id === draft.staffId);
   const [campuses, setCampuses] = useState<string[]>([]);
   const [created, setCreated] = useState<Created | null>(null);
   const [busy, setBusy] = useState(false);
@@ -107,8 +111,9 @@ export default function AddUserView({ page }: { page: PageSpec }) {
         fetch("/api/campuses", { cache: "no-store" }),
       ]);
       if (usersResponse.ok) {
-        const payload = (await usersResponse.json()) as { users?: Account[] };
+        const payload = (await usersResponse.json()) as { users?: Account[]; staffOptions?: StaffOption[] };
         setAccounts(payload.users ?? []);
+        setStaffOptions(payload.staffOptions ?? []);
       }
       if (campusesResponse.ok) {
         const payload = (await campusesResponse.json()) as { campuses?: string[] };
@@ -363,16 +368,53 @@ export default function AddUserView({ page }: { page: PageSpec }) {
               <span className={styles.step}>01</span>
               <div>
                 <h2>New account</h2>
-                <p>The name and email address are used to sign in. The password is stored encrypted and can never be read back.</p>
+                <p>Choose Staff to link an employee, or Not Staff to create a direct email login. Passwords are securely hashed.</p>
               </div>
             </div>
           </div>
 
           <form className={styles.form} id="add-user-form" onSubmit={submit}>
             <label>
+              <span>Account type *</span>
+              <select value={draft.accountType} disabled={busy} onChange={event => {
+                const accountType = event.target.value as Draft["accountType"];
+                setDraft(current => ({ ...current, accountType, staffId: null, emailMode: "existing", name: "", email: "" }));
+                setError("");
+              }}>
+                <option value="not_staff">Not Staff — direct email login</option>
+                <option value="staff">Staff — select an employee</option>
+              </select>
+            </label>
+            {draft.accountType === "staff" && <>
+              <label>
+                <span>Select staff *</span>
+                <select required disabled={busy} value={draft.staffId ?? ""} onChange={event => {
+                  const staff = staffOptions.find(item => item.id === Number(event.target.value));
+                  setDraft(current => ({ ...current, staffId: staff?.id ?? null, name: staff?.name ?? "", email: staff?.email ?? "", emailMode: staff?.email ? "existing" : "new" }));
+                  setError("");
+                }}>
+                  <option value="">Select a staff member</option>
+                  {staffOptions.map(staff => <option key={staff.id} value={staff.id} disabled={staff.hasAccount}>{staff.name} · {staff.employeeId} · {staff.campus}{staff.hasAccount ? " — login already exists" : ""}</option>)}
+                </select>
+                <small>Staff with an existing login are shown for reference. Edit their account in the list below.</small>
+              </label>
+              {selectedStaff && <label>
+                <span>Staff login email *</span>
+                <select disabled={busy} value={draft.emailMode} onChange={event => {
+                  const emailMode = event.target.value as Draft["emailMode"];
+                  setDraft(current => ({ ...current, emailMode, email: emailMode === "existing" ? selectedStaff.email : "" }));
+                }}>
+                  <option value="existing" disabled={!selectedStaff.email}>Existing Email{selectedStaff.email ? ` — ${selectedStaff.email}` : " — no email on staff record"}</option>
+                  <option value="new">New Email</option>
+                </select>
+                <small>{draft.emailMode === "new" ? "The new email will be saved as this staff member’s profile email and login address." : "The staff member will sign in with the email already saved on their staff record."}</small>
+              </label>}
+            </>}
+            <label>
               <span>Full name *</span>
               <input
                 autoComplete="off"
+                readOnly={draft.accountType === "staff"}
                 maxLength={100}
                 onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
                 placeholder="e.g. Sana Khan"
@@ -385,7 +427,8 @@ export default function AddUserView({ page }: { page: PageSpec }) {
               <span>Email address *</span>
               <input
                 autoComplete="off"
-                maxLength={150}
+                readOnly={draft.accountType === "staff" && draft.emailMode === "existing"}
+                maxLength={draft.accountType === "staff" ? 120 : 150}
                 onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))}
                 placeholder="name@school.edu"
                 required
@@ -514,6 +557,7 @@ export default function AddUserView({ page }: { page: PageSpec }) {
                 <li key={account.id}>
                   <div>
                     <strong>{account.name}</strong>
+                    {account.staffId ? <small>Linked staff account</small> : null}
                     <small><Mail size={11} /> {account.email}</small>
                     <small className={styles.accessState}>
                       {account.restricted && account.modules.length < ACCESS_SECTION_KEYS.length

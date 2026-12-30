@@ -19,14 +19,16 @@ import {
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
-  Chip,
-  MetricStrip,
-  Panel,
-  RosterRibbon,
-  StepRail,
-  StudentHero,
   studentStyles,
 } from "@/components/student-management-ui";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 import {
   api,
   familyToCsv,
@@ -194,36 +196,57 @@ export default function DuesReportView({ page }: { page: PageSpec }) {
   const allStudents = report?.families.flatMap((family) => family.children) ?? [];
 
   return (
-    <section className={studentStyles.page}>
-      <StudentHero
+    <section className={staffStyles.page}>
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={() => void reload()} type="button"><RefreshCw size={15} />Refresh</button>
-          <button className={studentStyles.heroBtn} disabled={!report?.families.length} onClick={exportCsv} type="button"><Download size={15} />Export CSV</button>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={!report?.families.length} onClick={() => window.print()} type="button"><Printer size={15} />Print</button>
+          <button
+            className={`${staffStyles.btn} ${staffStyles.btnPrimary}`}
+            disabled={!report?.families.length}
+            onClick={() => window.print()}
+            type="button"
+          >
+            <Printer size={15} />Print
+          </button>
+          <button className={staffStyles.btn} disabled={loading} onClick={() => void reload()} type="button"><RefreshCw size={15} />Refresh</button>
+          <button
+            className={staffStyles.heroLink}
+            disabled={!report?.families.length}
+            onClick={exportCsv}
+            style={{ border: 0, cursor: !report?.families.length ? "not-allowed" : "pointer", opacity: !report?.families.length ? 0.55 : 1 }}
+            type="button"
+          >
+            <Download size={15} />Export CSV
+          </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={report?.families.length ? `${report.families.length} ${report.families.length === 1 ? "family" : "families"} in this statement` : "No statement generated yet"}
-          people={(report?.families ?? []).slice(0, 7).map((family) => ({ name: family.familyName || family.familyId }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={[
-        { label: "Invoiced", value: moneyText(totals?.invoiceTotal), detail: "Bills issued on or before the cut-off", tone: "blue", icon: <Receipt size={18} /> },
-        { label: "Paid", value: moneyText(totals?.paidTotal), detail: "Cash and bank, advance applied", tone: "green", icon: <Wallet size={18} /> },
-        { label: "Outstanding", value: moneyText(totals?.balanceTotal), detail: `Overdue: ${moneyText(totals?.overdueAmount)}`, tone: "rose", icon: <AlertTriangle size={18} /> },
-        { label: "Advance Held", value: moneyText(totals?.advanceHeld), detail: "Credit not deducted above", tone: "violet", icon: <HandCoins size={18} /> },
+      <StaffChannel
+        icon={<Receipt size={17} />}
+        tag={`As at ${prettyDate(cutoff)}`}
+        title="Family dues cut-off policy"
+      >
+        {report?.families.length
+          ? `${report.families.length} ${report.families.length === 1 ? "family" : "families"} in this statement · Only invoices issued on or before ${prettyDate(cutoff)} appear.`
+          : "Pick a family or cohort scope to generate a cut-off dues statement."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Invoiced", value: moneyText(totals?.invoiceTotal), icon: <Receipt size={18} /> },
+        { label: "Paid", value: moneyText(totals?.paidTotal), icon: <Wallet size={18} /> },
+        { label: "Outstanding", value: moneyText(totals?.balanceTotal), icon: <AlertTriangle size={18} /> },
+        { label: "Advance Held", value: moneyText(totals?.advanceHeld), icon: <HandCoins size={18} /> },
       ]} />
 
-      <StepRail active={report ? 2 : 1} steps={["Scope", "Statement", "Family detail"]} />
+      <StaffRail active={report ? 2 : 1} steps={["Scope", "Statement", "Family detail"]} />
 
       {error ? <div className="form-message error">{error}</div> : null}
       {message ? <div className="form-message saved">{message}</div> : null}
 
-      <Panel
-        aside={<Chip label="As at" value={prettyDate(cutoff)} tone="teal" />}
+      <StaffPanel
+        controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>As at {prettyDate(cutoff)}</span>}
         className="no-print"
         step="01"
         subtitle="Only invoices issued on or before the cut-off appear. Payments received after it are not netted off here."
@@ -273,7 +296,7 @@ export default function DuesReportView({ page }: { page: PageSpec }) {
         <p className="form-hint">
           <CalendarClock size={13} /> Only invoices issued on or before the cut-off appear. Payments received after it are not netted off here.
         </p>
-      </Panel>
+      </StaffPanel>
 
       {!report ? (
         <EmptyState loading={loading} />

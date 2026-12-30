@@ -535,7 +535,7 @@ export default function TimetableManageView({ page }: { page: PageSpec }) {
                           {detail.version.effectiveTo ? `, runs until ${detail.version.effectiveTo}` : ""}
                         </>
                       ) : (
-                        " Ã‚Â· no start date yet"
+                        " Ã‚· no start date yet"
                       )}
                     </p>
                   </div>
@@ -703,7 +703,7 @@ export default function TimetableManageView({ page }: { page: PageSpec }) {
                           <b>{entry.action}</b>
                           <span>{entry.detail}</span>
                           <em>
-                            {entry.actor} Ã‚Â· {entry.at}
+                            {entry.actor} Ã‚· {entry.at}
                           </em>
                         </li>
                       ))}
@@ -713,7 +713,7 @@ export default function TimetableManageView({ page }: { page: PageSpec }) {
                 </div>
               </>
             ) : (
-              <div className="empty-state">{loading ? "Loading the weekÃ¢â‚¬Â¦" : "Pick a version to see its week."}</div>
+              <div className="empty-state">{loading ? "Loading the week…" : "Pick a version to see its week."}</div>
             )}
           </div>
         </div>

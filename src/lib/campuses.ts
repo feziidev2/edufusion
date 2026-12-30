@@ -20,6 +20,8 @@ export type CampusRecord = {
   contactPhone: string;
   contactEmail: string;
   principal: string;
+  principalEmail: string;
+  principalUserId: number | null;
   status: string;
   sortOrder: number;
   createdAt: string;
@@ -69,6 +71,8 @@ function mapRecord(row: Row, users: CampusUser[]): CampusRecord {
     contactPhone: String(row.contact_phone ?? ""),
     contactEmail: String(row.contact_email ?? ""),
     principal: String(row.principal ?? ""),
+    principalEmail: String(row.principal_email ?? ""),
+    principalUserId: row.principal_user_id == null ? null : toNumber(row.principal_user_id) || null,
     status: String(row.status ?? "Active"),
     sortOrder: toNumber(row.sort_order),
     createdAt: String(row.created_at ?? ""),
@@ -84,6 +88,7 @@ function mapRecord(row: Row, users: CampusUser[]): CampusRecord {
 export async function campusRecords(): Promise<CampusRecord[]> {
   const [rows] = await db.query(
     `SELECT c.id, c.code, c.name, c.address, c.timezone, c.contact_phone, c.contact_email, c.principal,
+            c.principal_email, c.principal_user_id,
             c.status, c.sort_order, DATE_FORMAT(c.created_at, '%d %b %Y') AS created_at,
             (SELECT COUNT(*) FROM staff s WHERE s.campus = c.name AND s.status IN ${ACTIVE_STAFF}) AS staff_count,
             (SELECT COUNT(*) FROM student_enrollments e WHERE e.campus = c.name AND e.status = 'Active') AS student_count,
@@ -112,6 +117,37 @@ export async function campusRecords(): Promise<CampusRecord[]> {
 export async function campusById(id: number): Promise<CampusRecord | null> {
   const records = await campusRecords();
   return records.find((record) => record.id === id) ?? null;
+}
+
+export type CampusDeleteBlocker = { table: string; count: number };
+
+/**
+ * Every record outside the registry that still points at a campus by name.
+ * A permanent delete is only allowed when this list is empty — otherwise the
+ * history would be stranded, so the campus has to be archived instead.
+ */
+export async function campusDeleteBlockers(name: string): Promise<CampusDeleteBlocker[]> {
+  const [columns] = await db.query(
+    `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
+       FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND COLUMN_NAME IN ('campus', 'campus_scope', 'campus_name')
+        AND TABLE_NAME NOT IN ('campuses', 'campus_users')
+      ORDER BY TABLE_NAME`,
+  );
+  const blockers: CampusDeleteBlocker[] = [];
+  for (const row of columns as { tableName: string; columnName: string }[]) {
+    const table = String(row.tableName);
+    const column = String(row.columnName);
+    if (!/^[A-Za-z0-9_]+$/.test(table) || !/^[A-Za-z0-9_]+$/.test(column)) continue;
+    const [countRows] = await db.query(
+      `SELECT COUNT(*) AS total FROM \`${table}\` WHERE \`${column}\` = ?`,
+      [name],
+    );
+    const count = toNumber((countRows as Row[])[0]?.total);
+    if (count > 0) blockers.push({ table, count });
+  }
+  return blockers;
 }
 
 /** What still points at a campus by name. Used before archiving or renaming. */

@@ -1,10 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { unlink } from "node:fs/promises";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { campusScope } from "@/lib/campus-scope";
+import { findStoredFile, moveStoredFileToCampus, writeCampusFile } from "@/lib/campus-storage";
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const oneOf = (value: unknown, allowed: readonly string[], fallback: string) => allowed.includes(String(value)) ? String(value) : fallback;
@@ -47,9 +47,9 @@ async function staffPayload(request: Request): Promise<{ body: Record<string, un
   return { body, files };
 }
 
-function storedDocumentPath(staffId: number, reference: string): string | null {
+function documentFileName(staffId: number, reference: string): string | null {
   const match = reference.match(new RegExp(`^/api/staff/${staffId}/documents/([a-f0-9-]{36}\\.(?:pdf|png|jpe?g|webp|docx?))$`, "i"));
-  return match ? path.join(process.cwd(), "storage", "staff-documents", String(staffId), match[1]) : null;
+  return match ? match[1] : null;
 }
 
 const nullableDate = (value: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(text(value, 10)) ? text(value, 10) : null;
@@ -91,7 +91,7 @@ function assignmentValues(value: unknown): TeachingAssignmentInput[] {
   }).filter((item) => item.className && item.subjectName);
 }
 
-async function replaceChildRecords(connection: Awaited<ReturnType<typeof db.getConnection>>, staffId: number, body: Record<string, unknown>, files: Map<number, File>, createdFiles: string[]) {
+async function replaceChildRecords(connection: Awaited<ReturnType<typeof db.getConnection>>, staffId: number, campus: string, body: Record<string, unknown>, files: Map<number, File>, createdFiles: string[]) {
   const [oldRows] = await connection.query("SELECT file_reference AS reference FROM staff_documents WHERE staff_id = ?", [staffId]);
   const documents = documentValues(body.documents);
   for (const [index, file] of files) {
@@ -100,11 +100,9 @@ async function replaceChildRecords(connection: Awaited<ReturnType<typeof db.getC
     if (!document.name) document.name = file.name.slice(0, 160);
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     const filename = `${randomUUID()}.${extension}`;
-    const directory = path.join(process.cwd(), "storage", "staff-documents", String(staffId));
-    await mkdir(directory, { recursive: true });
-    const filepath = path.join(directory, filename);
+    // Each campus keeps its staff files in uploads/<campus>/staff-documents/<staffId>.
+    const filepath = await writeCampusFile(campus, ["staff-documents", String(staffId)], filename, Buffer.from(await file.arrayBuffer()));
     createdFiles.push(filepath);
-    await writeFile(filepath, Buffer.from(await file.arrayBuffer()));
     document.reference = `/api/staff/${staffId}/documents/${filename}`;
     document.status = "Pending";
   }
@@ -123,9 +121,25 @@ async function replaceChildRecords(connection: Awaited<ReturnType<typeof db.getC
       [staffId, item.className, item.sectionName || null, item.subjectName],
     );
   }
-  return (oldRows as { reference: string | null }[])
-    .map((row) => storedDocumentPath(staffId, row.reference ?? ""))
-    .filter((filePath): filePath is string => Boolean(filePath) && !documents.some((item) => storedDocumentPath(staffId, item.reference) === filePath));
+  const kept = new Set<string>();
+  for (const item of documents) {
+    const name = item.reference ? documentFileName(staffId, item.reference) : null;
+    if (name) kept.add(name);
+  }
+  // A staff member moving campus takes their kept documents with them.
+  await Promise.all(
+    [...kept].map((name) =>
+      moveStoredFileToCampus(campus, ["staff-documents", String(staffId)], name).catch(() => null),
+    ),
+  );
+  const removed: string[] = [];
+  for (const row of oldRows as { reference: string | null }[]) {
+    const name = documentFileName(staffId, row.reference ?? "");
+    if (!name || kept.has(name)) continue;
+    const stored = await findStoredFile(["staff-documents", String(staffId)], name);
+    if (stored) removed.push(stored);
+  }
+  return removed;
 }
 
 function staffValues(body: Record<string, unknown>) {
@@ -320,7 +334,7 @@ export async function POST(request: Request) {
          text(body.accountTitle, 120) || null, text(body.iban, 80) || null],
       );
     }
-    await replaceChildRecords(connection, id, body, files, createdFiles);
+    await replaceChildRecords(connection, id, values.campus, body, files, createdFiles);
     if (Number.isInteger(sourceCandidateId) && sourceCandidateId > 0) {
       await connection.query("UPDATE job_applications SET status = 'Staff Created', staff_id = ? WHERE id = ?", [id, sourceCandidateId]);
       await connection.query("INSERT INTO job_application_events (application_id, event_type, from_status, to_status, note, actor) VALUES (?, 'Staff Created', 'Selected', 'Staff Created', ?, ?)", [sourceCandidateId, `Created employee ${employeeId}.`, user.name]);
@@ -362,6 +376,22 @@ export async function PUT(request: Request) {
   const createdFiles: string[] = [];
   try {
     await connection.beginTransaction();
+    const [linkedAccounts] = await connection.query("SELECT id FROM users WHERE staff_id=? LIMIT 1",[id]);
+    if ((linkedAccounts as unknown[]).length && !values.email) {
+      await connection.rollback();
+      return NextResponse.json({error:"This staff member has a login account. Keep a valid email address."},{status:400});
+    }
+    if ((linkedAccounts as unknown[]).length) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email || "")) {
+        await connection.rollback();
+        return NextResponse.json({error:"Enter a valid email for this staff login."},{status:400});
+      }
+      const [conflicts]=await connection.query("SELECT id FROM staff WHERE LOWER(email)=LOWER(?) AND id<>? LIMIT 1",[values.email,id]);
+      if ((conflicts as unknown[]).length) {
+        await connection.rollback();
+        return NextResponse.json({error:"That email belongs to another staff member."},{status:409});
+      }
+    }
     const [result] = await connection.query(
       `UPDATE staff SET first_name = ?, last_name = ?, dob = ?, gender = ?, cnic = ?, mobile = ?,
               email = ?, address = ?, emergency_contact = ?, joining_date = ?, department_id = ?,
@@ -377,6 +407,7 @@ export async function PUT(request: Request) {
       await connection.rollback();
       return NextResponse.json({ error: "Staff member not found." }, { status: 404 });
     }
+    await connection.query("UPDATE users SET email=? WHERE staff_id=?",[values.email,id]);
     await connection.query(
       `INSERT INTO staff_profiles
          (staff_id, photo_data, status_effective_date, exit_date, exit_reason, verification_status,
@@ -419,13 +450,14 @@ export async function PUT(request: Request) {
          text(body.accountTitle, 120) || null, text(body.iban, 80) || null],
       );
     }
-    const removedFiles = await replaceChildRecords(connection, id, body, files, createdFiles);
+    const removedFiles = await replaceChildRecords(connection, id, values.campus, body, files, createdFiles);
     await connection.commit();
     await Promise.all(removedFiles.map((file) => unlink(file).catch(() => undefined)));
     return NextResponse.json({ id });
   } catch (error) {
     await connection.rollback();
     await Promise.all(createdFiles.map((file) => unlink(file).catch(() => undefined)));
+    if ((error as {code?:string}).code === "ER_DUP_ENTRY") return NextResponse.json({error:"That staff email or employee ID is already registered."},{status:409});
     console.error("Staff update failed:", error);
     return NextResponse.json({ error: "Staff member could not be updated." }, { status: 500 });
   } finally {

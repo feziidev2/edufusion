@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { readStoredFile } from "@/lib/campus-storage";
 import { query } from "@/lib/db";
 import { LMS_ASSET_TYPES } from "@/lib/lms-assets";
 import { verifyPortalPass } from "@/lib/lms-portal-pass";
@@ -77,7 +76,7 @@ export async function GET(request: Request, context: Ctx) {
 
   let content: Buffer;
   try {
-    content = await readFile(path.join(process.cwd(), "storage", "lms-assets", filename));
+    content = await readStoredFile(["lms-assets"], filename);
   } catch {
     return NextResponse.json({ error: "The asset file is missing." }, { status: 404 });
   }

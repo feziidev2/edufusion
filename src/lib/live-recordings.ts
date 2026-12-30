@@ -1,4 +1,4 @@
-import path from "node:path";
+import { campusUploadDir, legacyStorageDir } from "@/lib/campus-storage";
 
 /**
  * Live class recordings.
@@ -16,7 +16,9 @@ export const LIVE_RECORDING_TYPES: Record<string, string> = {
 export const LIVE_RECORDING_MAX = 300 * 1024 * 1024; // 300MB
 export const LIVE_RECORDING_MAX_LABEL = "300MB";
 
-export const liveRecordingDirectory = () => path.join(process.cwd(), "storage", "live-recordings");
+/** A campus keeps its recordings under uploads/<Campus>/live-recordings. */
+export const liveRecordingDirectory = (campusName?: string) =>
+  campusName ? campusUploadDir(campusName, "live-recordings") : legacyStorageDir("live-recordings");
 
 export function liveRecordingSizeLabel(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / 1048576).toFixed(1)} MB`;

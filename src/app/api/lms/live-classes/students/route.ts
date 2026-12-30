@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUserFrom } from "@/lib/auth";
+import { corsPreflight, corsResponse } from "@/lib/cors";
 import { db } from "@/lib/db";
 
 /**
@@ -20,8 +21,8 @@ const shape = (rows: Row[]) => rows.map((row) => ({
   sectionName: String(row.section_name || ""),
 }));
 
-export async function GET(request: Request) {
-  const user = await getSessionUser();
+async function listStudents(request: Request) {
+  const user = await getSessionUserFrom(request);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const params = new URL(request.url).searchParams;
@@ -62,3 +63,13 @@ export async function GET(request: Request) {
 
   return NextResponse.json({ students: shape(rows as Row[]) });
 }
+
+async function readLive(request: Request) {
+  return corsResponse(request, await listStudents(request));
+}
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request) ?? new Response(null, { status: 405 });
+}
+
+export async function GET(request: Request) { return corsResponse(request,await readLive(request)); }

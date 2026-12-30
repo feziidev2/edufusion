@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { campusFromCookie } from "@/lib/campus-scope";
 
 type SectionRow = { id: number; classId: number; className: string; code: string; session: string | null; campus: string | null; capacity: number; teacherId: number | null; teacher: string | null; room: string | null; shift: string | null; students: number; pastStudents: number; linkedEnrollments: number };
 type ClassRow = { id: number; name: string; campus: string };
@@ -25,9 +26,13 @@ const pastRosterSql = `(SELECT COUNT(DISTINCT e.admission_no)
     AND e.session_name=COALESCE(m.session_name,${activeSessionSql})
     AND COALESCE(e.campus,st.campus,'Main Campus')=COALESCE(m.campus,'Main Campus'))`;
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!(await getSessionUser())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const selectedCampus = campusFromCookie(request);
   try {
+    // Sections without a campus in section_management are legacy records that
+    // belong to Main Campus. With a campus selected only that campus's
+    // sections, classes, and teachers are listed.
     const [sectionRows, classRows, teacherRows, campusRows, sessionRows] = await Promise.all([
       db.query(`SELECT s.id,s.class_id AS classId,c.name AS className,s.code,
                        m.session_name AS session,m.campus,s.student_capacity AS capacity,
@@ -40,13 +45,17 @@ export async function GET() {
                 LEFT JOIN section_management m ON m.section_id=s.id
                 LEFT JOIN staff t ON t.id=m.teacher_staff_id
                 WHERE s.status='Active' AND c.status='Active' AND c.archived_at IS NULL
-                ORDER BY c.id,s.name,s.id`),
-      db.query("SELECT id,name,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(management_details,'$.campus')),'All Campuses') AS campus FROM classes WHERE status='Active' AND archived_at IS NULL ORDER BY id"),
+                  ${selectedCampus ? "AND COALESCE(m.campus,'Main Campus') = ?" : ""}
+                ORDER BY c.id,s.name,s.id`, selectedCampus ? [selectedCampus] : []),
+      db.query(`SELECT id,name,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(management_details,'$.campus')),'All Campuses') AS campus FROM classes WHERE status='Active' AND archived_at IS NULL
+                ${selectedCampus ? "AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(management_details,'$.campus')),'') IN ('','All Campuses') OR JSON_UNQUOTE(JSON_EXTRACT(management_details,'$.campus')) = ?)" : ""}
+                ORDER BY id`, selectedCampus ? [selectedCampus] : []),
       db.query(`SELECT s.id,s.first_name AS firstName,COALESCE(s.last_name,'') AS lastName,s.designation,COALESCE(d.name,'') AS departmentName,s.campus
                 FROM staff s LEFT JOIN departments d ON d.id=s.department_id
                 WHERE s.status NOT IN ('Resigned','Terminated')
                   AND NOT EXISTS (SELECT 1 FROM recycle_bin r WHERE r.record_type='staff' AND r.record_id=s.id AND r.restored_at IS NULL)
-                ORDER BY s.first_name,s.last_name`),
+                  ${selectedCampus ? "AND COALESCE(s.campus,'Main Campus') = ?" : ""}
+                ORDER BY s.first_name,s.last_name`, selectedCampus ? [selectedCampus] : []),
       db.query("SELECT name FROM campuses WHERE status='Active' ORDER BY sort_order,name"),
       db.query("SELECT name,status FROM academic_years ORDER BY status='Active' DESC,name DESC"),
     ]);
@@ -59,7 +68,7 @@ export async function GET() {
       campus: row.campus || "Main Campus", teacher: row.teacher || "", room: row.room || "", shift: row.shift || "Morning",
     }));
     const teachers = (teacherRows[0] as TeacherRow[]).filter((row) => /teacher|instructor|lecturer|professor|faculty/i.test(`${row.designation} ${row.departmentName}`));
-    return NextResponse.json({ sections, classes: classRows[0] as ClassRow[], teachers, campuses: (campusRows[0] as { name: string }[]).map((row) => row.name), sessions: sessions.map((row) => row.name), activeSession });
+    return NextResponse.json({ selectedCampus, sections, classes: classRows[0] as ClassRow[], teachers, campuses: (campusRows[0] as { name: string }[]).map((row) => row.name), sessions: sessions.map((row) => row.name), activeSession });
   } catch (error) {
     console.error("Sections load failed:", error);
     return NextResponse.json({ error: "Sections could not be loaded." }, { status: 500 });
@@ -76,7 +85,11 @@ export async function POST(request: Request) {
   const code = clean(body?.code, 32).toUpperCase();
   const name = code.split("-").at(-1) || "";
   const session = clean(body?.session, 32);
-  const campus = clean(body?.campus, 100);
+  const selectedCampus = campusFromCookie(request);
+  const requestedCampus = clean(body?.campus, 100);
+  if (selectedCampus && requestedCampus && requestedCampus !== selectedCampus)
+    return NextResponse.json({ error: `Switch to the ${requestedCampus} campus to change this section.` }, { status: 400 });
+  const campus = selectedCampus || requestedCampus;
   const shift = clean(body?.shift, 20);
   const room = clean(body?.room, 32);
   const capacity = Number(body?.capacity);
@@ -105,6 +118,7 @@ export async function POST(request: Request) {
         WHERE s.id=? AND s.status='Active' FOR UPDATE`, [id]);
       const row = (existing as { id: number; name: string; classId: number; session: string | null; campus: string | null; students: number; linkedEnrollments: number }[])[0];
       if (!row) throw new Error("Section not found.");
+      if (selectedCampus && (row.campus || "Main Campus") !== selectedCampus) throw new Error(`Switch to the ${row.campus || "Main Campus"} campus to change this section.`);
       if (Number(row.students) > capacity) throw new Error("Capacity cannot be below the active roster.");
       if ((Number(row.linkedEnrollments) > 0 || Number(row.students) > 0) && (Number(row.classId) !== classId || row.name !== name || (row.session && row.session !== session) || (row.campus && row.campus !== campus))) throw new Error("Move current students and review enrollment history before changing class, section name, session, or campus.");
       await connection.query("UPDATE sections SET class_id=?,name=?,code=?,room_number=?,student_capacity=? WHERE id=?", [classId, name, code, room || null, capacity, id]);
@@ -121,7 +135,7 @@ export async function POST(request: Request) {
     const code = (error as { code?: string }).code;
     const message = error instanceof Error ? error.message : "Section could not be saved.";
     if (code === "ER_DUP_ENTRY") return NextResponse.json({ error: "This section code or name already exists for the class." }, { status: 409 });
-    if (/^(Choose|Section not found|Capacity|Move enrolled)/.test(message)) return NextResponse.json({ error: message }, { status: 400 });
+    if (/^(Choose|Section not found|Capacity|Move enrolled|Switch to)/.test(message)) return NextResponse.json({ error: message }, { status: 400 });
     console.error("Section save failed:", error);
     return NextResponse.json({ error: "Section could not be saved." }, { status: 500 });
   } finally { connection.release(); }
@@ -137,12 +151,14 @@ export async function DELETE(request: Request) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const [rows] = await connection.query(`SELECT s.id,${currentRosterSql} AS students,
+    const selectedCampus = campusFromCookie(request);
+    const [rows] = await connection.query(`SELECT s.id,m.campus,${currentRosterSql} AS students,
       (SELECT COUNT(*) FROM student_enrollments ref WHERE ref.section_id=s.id) AS linkedEnrollments
       FROM sections s JOIN classes c ON c.id=s.class_id LEFT JOIN section_management m ON m.section_id=s.id
       WHERE s.id=? AND s.status='Active' FOR UPDATE`, [id]);
-    const section = (rows as { id: number; students: number; linkedEnrollments: number }[])[0];
+    const section = (rows as { id: number; students: number; linkedEnrollments: number; campus: string | null }[])[0];
     if (!section) { await connection.rollback(); return NextResponse.json({ error: "Section not found." }, { status: 404 }); }
+    if (selectedCampus && (section.campus || "Main Campus") !== selectedCampus) { await connection.rollback(); return NextResponse.json({ error: `Switch to the ${section.campus || "Main Campus"} campus to delete this section.` }, { status: 400 }); }
     if (Number(section.students) > 0) { await connection.rollback(); return NextResponse.json({ error: "Move current students to another section before deleting this one." }, { status: 409 }); }
     await connection.query("UPDATE sections SET status='Inactive' WHERE id=?", [id]);
     await connection.commit();

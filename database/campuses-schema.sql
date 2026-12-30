@@ -20,13 +20,16 @@ CREATE TABLE IF NOT EXISTS campuses (
   contact_phone VARCHAR(30) NULL,
   contact_email VARCHAR(150) NULL,
   principal VARCHAR(120) NULL,
+  principal_email VARCHAR(150) NULL,
+  principal_user_id INT UNSIGNED NULL,
   status ENUM('Active', 'Archived') NOT NULL DEFAULT 'Active',
   sort_order INT NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_campuses_code (code),
   UNIQUE KEY uq_campuses_name (name),
-  KEY idx_campuses_status (status)
+  KEY idx_campuses_status (status),
+  KEY idx_campuses_principal_user (principal_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Default campus. Matches the VARCHAR default used across the

@@ -3,27 +3,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowDownRight,
   ArrowRight,
+  CalendarClock,
+  CheckCircle2,
   FileText,
+  GraduationCap,
   Inbox,
+  LayoutGrid,
+  Paperclip,
   Plus,
   RefreshCw,
+  Rows3,
   Search,
+  Send,
   Trash2,
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import { api } from "@/lib/admission-requests";
 import styles from "./admission-drafts-view.module.css";
-import base from "./exam-grades-particular-view.module.css";
-import tabulation from "./exam-tabulation-view.module.css";
 
 /**
  * Admission Management > Admission Draft.
  *
  * Every value here comes from /api/admission-applications?status=Draft —
- * counts, class filter options and the table are all derived from the live
- * rows, nothing is hard-coded. Delete is confirmed in a real dialog and the
+ * counts, class filter options and the table/cards are all derived from the
+ * live rows, nothing is hard-coded. Delete is confirmed in a real dialog and
  * server rules (drafts only, admin only) surface as toasts.
  */
 
@@ -83,7 +87,15 @@ function daysSince(value?: string) {
   if (!value) return Number.POSITIVE_INFINITY;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return Number.POSITIVE_INFINITY;
-  return Math.floor((Date.now() - date.getTime()) / 86_400_000);
+  return Math.max(0, Math.floor((Date.now() - date.getTime()) / 86_400_000));
+}
+
+function relativeAge(value?: string) {
+  const days = daysSince(value);
+  if (!Number.isFinite(days)) return "—";
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return `${days}d ago`;
 }
 
 export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
@@ -94,6 +106,7 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("all");
+  const [view, setView] = useState<"table" | "cards">("table");
   const [pendingDelete, setPendingDelete] = useState<AdmissionDraft | null>(null);
   const [deleting, setDeleting] = useState(false);
   const toastTimer = useRef<number | null>(null);
@@ -156,11 +169,44 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
     });
   }, [rows, search, classFilter]);
 
+  const updatedThisWeek = useMemo(
+    () => rows.filter((row) => daysSince(row.updatedAt) <= 7).length,
+    [rows],
+  );
+  const totalDocs = useMemo(
+    () => rows.reduce((sum, row) => sum + (Number(row.documentCount) || 0), 0),
+    [rows],
+  );
+
   const metrics = [
-    { label: "Drafts", value: rows.length },
-    { label: "Updated this week", value: rows.filter((row) => daysSince(row.updatedAt) <= 7).length },
-    { label: "Classes touched", value: classes.length },
-    { label: "Documents attached", value: rows.reduce((sum, row) => sum + (Number(row.documentCount) || 0), 0) },
+    {
+      label: "Saved Drafts",
+      value: rows.length,
+      detail: "Private until submitted",
+      tone: "teal" as const,
+      icon: FileText,
+    },
+    {
+      label: "Updated This Week",
+      value: updatedThisWeek,
+      detail: "Active in last 7 days",
+      tone: "blue" as const,
+      icon: CalendarClock,
+    },
+    {
+      label: "Classes Touched",
+      value: classes.length,
+      detail: "Across open grades",
+      tone: "amber" as const,
+      icon: GraduationCap,
+    },
+    {
+      label: "Documents Attached",
+      value: totalDocs,
+      detail: "Uploaded files ready",
+      tone: "emerald" as const,
+      icon: Paperclip,
+    },
   ];
 
   const openDelete = (row: AdmissionDraft) => {
@@ -193,71 +239,99 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
     }
   };
 
+  const isFiltered = Boolean(search.trim()) || classFilter !== "all";
   const noMatch = !loading && rows.length > 0 && filtered.length === 0;
 
   return (
-    <section className={`${styles.page} ${base.workspace} ${tabulation.workspace} ${styles.workspaceFocus}`}>
+    <section className={styles.page}>
       {/* ------------------------------------------------------------ hero */}
-      <header className={`${base.hero} ${tabulation.hero}`}>
-        <div className={base.heroCopy}>
-          <p className={base.eyebrow}>
-            <FileText size={17} /> {page.module}
-          </p>
-          <h1>Admission drafts</h1>
-          <p>{page.subtitle}</p>
-          <div className={base.heroActions}>
-            <button className={base.heroPrimary} disabled={refreshing || loading} onClick={() => void refresh()} type="button">
-              <RefreshCw size={15} className={refreshing ? styles.spin : undefined} />
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
-            <Link className={`${base.secondary} ${tabulation.heroLink}`} href="/admissions/new">
-              <Plus size={15} /> New draft
-            </Link>
-            <a className={`${base.secondary} ${tabulation.heroLink}`} href="#draft-workspace">
-              Draft workspace <ArrowDownRight size={15} />
-            </a>
+      <header className={styles.hero}>
+        <div className={styles.heroTop}>
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}>
+              <span className={styles.eyebrowDot} aria-hidden="true" />
+              {page.module}
+            </p>
+            <h1 className={styles.heroTitle}>Admission drafts</h1>
+            <p className={styles.heroLead}>{page.subtitle}</p>
+            <div className={styles.heroActions}>
+              <Link className={styles.heroBtnPrimary} href="/admissions/new">
+                <Plus size={15} /> New draft
+              </Link>
+              <button
+                className={styles.heroBtnGhost}
+                disabled={refreshing || loading}
+                onClick={() => void refresh()}
+                type="button"
+              >
+                <RefreshCw size={14} className={refreshing ? styles.spin : undefined} />
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              <Link className={styles.heroBtnGhost} href="/admissions/requests">
+                <Send size={14} /> Requests queue
+              </Link>
+            </div>
           </div>
-        </div>
-        <div className={tabulation.art} aria-hidden="true">
-          <div>
-            <FileText size={44} />
-          </div>
-          <span>
-            <ArrowRight size={25} />
-          </span>
+
+          <aside className={styles.heroPipeline} aria-label="Admission workflow stages">
+            <span className={styles.pipelineLabel}>Workflow</span>
+            <ol className={styles.pipelineSteps}>
+              <li className={styles.pipelineStepActive}>
+                <FileText size={14} />
+                <div>
+                  <strong>Draft</strong>
+                  <small>{loading ? "—" : rows.length} saved</small>
+                </div>
+              </li>
+              <li className={styles.pipelineStep}>
+                <Send size={14} />
+                <div>
+                  <strong>Requests</strong>
+                  <small>Office review</small>
+                </div>
+              </li>
+              <li className={styles.pipelineStep}>
+                <CheckCircle2 size={14} />
+                <div>
+                  <strong>Active</strong>
+                  <small>Student profile</small>
+                </div>
+              </li>
+            </ol>
+          </aside>
         </div>
       </header>
 
       {/* --------------------------------------------------------- metrics */}
-      <div className={tabulation.metrics} aria-label="Draft summary">
-        {metrics.map(({ label, value }) => (
-          <div key={label}>
-            <span>
-              <FileText size={17} aria-hidden="true" />
+      <div className={styles.metrics} aria-label="Draft summary">
+        {metrics.map(({ label, value, detail, tone, icon: Icon }) => (
+          <div className={styles.metric} key={label}>
+            <span className={styles.metricIcon} data-tone={tone}>
+              <Icon size={18} aria-hidden="true" />
             </span>
-            <div>
-              <small>{label}</small>
-              <strong>{loading ? "—" : value}</strong>
+            <div className={styles.metricText}>
+              <span className={styles.metricLabel}>{label}</span>
+              <strong className={styles.metricValue}>{loading ? "—" : value}</strong>
+              <small className={styles.metricDetail}>{detail}</small>
             </div>
           </div>
         ))}
       </div>
 
-      {/* --------------------------------------------------------- channel */}
+      {/* --------------------------------------------------------- notices */}
       <div className={styles.channel}>
         <span className={styles.channelIcon}>
-          <Inbox size={17} />
+          <Inbox size={16} aria-hidden="true" />
         </span>
         <div className={styles.channelText}>
-          <b>Drafts stay private until submitted</b>
-          <div>
-            A draft is only visible in this list — it enters the office queue after{" "}
-            <b>Submit for Approval</b> inside the Admit Student wizard.
-          </div>
+          <strong>Drafts stay private until submitted.</strong>{" "}
+          <span>
+            They only move into the office queue after you click <b>Submit for Approval</b> inside the Admit Student wizard.
+          </span>
         </div>
         <span className={styles.channelTag}>Draft only</span>
         <Link className={styles.channelLink} href="/admissions/requests">
-          Admission Requests <ArrowRight size={14} />
+          View requests <ArrowRight size={13} />
         </Link>
       </div>
 
@@ -279,27 +353,46 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
         </div>
       ) : null}
 
-      {/* ---------------------------------------------------- 01 controls */}
+      {/* ------------------------------------------------------- workspace */}
       <section className={styles.panel} id="draft-workspace">
         <div className={styles.panelHead}>
           <div className={styles.panelTitle}>
-            <span className={styles.step}>01</span>
+            <span className={styles.stepBadge}>01</span>
             <div>
-              <h2>Find a draft</h2>
-              <p>Search by application number, student, class, session, campus or father’s name.</p>
+              <h2>Saved drafts</h2>
+              <p>Applications saved from the Admit Student wizard waiting to be completed and submitted.</p>
             </div>
           </div>
-          <span className={styles.count}>
-            <Search size={13} /> Showing {filtered.length} of {rows.length}
-          </span>
+          <div className={styles.panelAside}>
+            <span className={styles.resultChip}>
+              Showing <b>{filtered.length}</b> of <b>{rows.length}</b>
+            </span>
+            <div className={styles.viewToggle} role="group" aria-label="Change view">
+              <button
+                type="button"
+                aria-pressed={view === "table"}
+                onClick={() => setView("table")}
+              >
+                <Rows3 size={13} /> Table
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "cards"}
+                onClick={() => setView("cards")}
+              >
+                <LayoutGrid size={13} /> Cards
+              </button>
+            </div>
+          </div>
         </div>
-        <div className={styles.controls}>
+
+        <div className={styles.toolbar}>
           <label className={styles.search}>
-            <Search size={14} />
+            <Search size={15} aria-hidden="true" />
             <input
               aria-label="Search drafts"
               type="search"
-              placeholder="APP-2026…, student name, class…"
+              placeholder="Search APP no., student name, class, session, campus or father…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -317,9 +410,9 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
               </option>
             ))}
           </select>
-          {search || classFilter !== "all" ? (
+          {isFiltered ? (
             <button
-              className={`${styles.btn} ${styles.btnSmall}`}
+              className={styles.btnGhost}
               type="button"
               onClick={() => {
                 setSearch("");
@@ -329,114 +422,149 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
               Clear filters
             </button>
           ) : null}
-        </div>
-      </section>
-
-      {/* --------------------------------------------------------- 02 list */}
-      <section className={styles.panel}>
-        <div className={styles.panelHead}>
-          <div className={styles.panelTitle}>
-            <span className={styles.step}>02</span>
-            <div>
-              <h2>Saved drafts</h2>
-              <p>Applications saved from the Admit Student wizard that are still waiting to be submitted.</p>
-            </div>
-          </div>
-          <span className={styles.count}>Newest edit first</span>
+          <span className={styles.sortHint}>Newest edit first</span>
         </div>
 
         {loading ? (
-          <div className={styles.skeleton} aria-hidden="true">
+          <div className={styles.skeleton} aria-label="Loading drafts" role="status">
+            <i />
             <i />
             <i />
             <i />
           </div>
         ) : filtered.length ? (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Application</th>
-                  <th scope="col">Student</th>
-                  <th scope="col">Class</th>
-                  <th scope="col">Session</th>
-                  <th scope="col">Updated</th>
-                  <th scope="col">Docs</th>
-                  <th scope="col" style={{ textAlign: "right" }}>
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row, index) => (
-                  <tr key={row.id}>
-                    <td className={styles.rowNo}>{index + 1}</td>
-                    <td className={styles.appNo}>
-                      <code>{row.applicationNo}</code>
-                    </td>
-                    <td>
-                      <div className={styles.who}>
-                        <span className={styles.avatar}>{initials(displayName(row))}</span>
-                        <span>
-                          <strong>{displayName(row)}</strong>
-                          <small>
-                            {row.fatherName ? `Father: ${row.fatherName}` : row.campus || "—"}
-                          </small>
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <div className={styles.cellStack}>
-                        <strong>{row.className || "—"}</strong>
-                        <small>
-                          {row.sectionName ? `Section ${row.sectionName}` : "No section"}
-                          {row.campus ? ` · ${row.campus}` : ""}
-                        </small>
-                      </div>
-                    </td>
-                    <td>{row.sessionName || "—"}</td>
-                    <td>
-                      <div className={styles.cellStack}>
-                        <strong>{formatStamp(row.updatedAt)}</strong>
-                        <small>{daysSince(row.updatedAt) === 0 ? "Today" : `${daysSince(row.updatedAt)}d ago`}</small>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={styles.docs} data-zero={!Number(row.documentCount)}>
-                        {Number(row.documentCount) || 0} file
-                        {Number(row.documentCount) === 1 ? "" : "s"}
-                      </span>
-                    </td>
-                    <td>
-                      <div className={styles.actions}>
-                        <Link className={styles.linkBtn} href={`/admissions/new?id=${row.id}`}>
-                          Open
-                        </Link>
-                        <button
-                          className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`}
-                          type="button"
-                          onClick={() => openDelete(row)}
-                          aria-label={`Delete draft ${row.applicationNo}`}
-                        >
-                          <Trash2 size={14} /> Delete
-                        </button>
-                      </div>
-                    </td>
+          view === "table" ? (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={styles.colNo}>#</th>
+                    <th scope="col">Application</th>
+                    <th scope="col">Student</th>
+                    <th scope="col">Class &amp; Campus</th>
+                    <th scope="col">Session</th>
+                    <th scope="col">Last Updated</th>
+                    <th scope="col">Docs</th>
+                    <th scope="col" className={styles.colActions}>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filtered.map((row, index) => (
+                    <tr key={row.id}>
+                      <td className={styles.rowNo}>{index + 1}</td>
+                      <td>
+                        <code className={styles.appNo}>{row.applicationNo}</code>
+                      </td>
+                      <td>
+                        <div className={styles.who}>
+                          <span className={styles.avatar}>{initials(displayName(row))}</span>
+                          <div className={styles.whoMeta}>
+                            <strong>{displayName(row)}</strong>
+                            <small>
+                              {row.fatherName ? `Father: ${row.fatherName}` : row.campus || "—"}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div className={styles.cellStack}>
+                          <strong>{row.className || "Unassigned"}</strong>
+                          <small>
+                            {row.sectionName ? `Section ${row.sectionName}` : "No section"}
+                            {row.campus ? ` · ${row.campus}` : ""}
+                          </small>
+                        </div>
+                      </td>
+                      <td>
+                        <span className={styles.sessionText}>{row.sessionName || "—"}</span>
+                      </td>
+                      <td>
+                        <div className={styles.cellStack}>
+                          <strong>{formatStamp(row.updatedAt)}</strong>
+                          <small className={styles.agePill} data-fresh={daysSince(row.updatedAt) <= 1}>
+                            {relativeAge(row.updatedAt)}
+                          </small>
+                        </div>
+                      </td>
+                      <td>
+                        <span className={styles.docs} data-zero={!Number(row.documentCount)}>
+                          <Paperclip size={11} aria-hidden="true" />
+                          {Number(row.documentCount) || 0}
+                        </span>
+                      </td>
+                      <td>
+                        <div className={styles.actions}>
+                          <Link className={styles.openBtn} href={`/admissions/new?id=${row.id}`}>
+                            Open <ArrowRight size={13} />
+                          </Link>
+                          <button
+                            className={styles.deleteBtn}
+                            type="button"
+                            onClick={() => openDelete(row)}
+                            aria-label={`Delete draft ${row.applicationNo}`}
+                            title="Delete draft"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className={styles.cardGrid}>
+              {filtered.map((row) => (
+                <article className={styles.draftCard} key={row.id}>
+                  <div className={styles.draftCardTop}>
+                    <span className={styles.avatarLg}>{initials(displayName(row))}</span>
+                    <div className={styles.draftCardTitle}>
+                      <code className={styles.appNo}>{row.applicationNo}</code>
+                      <h3>{displayName(row)}</h3>
+                      <p>{row.fatherName ? `Father: ${row.fatherName}` : row.campus || "—"}</p>
+                    </div>
+                  </div>
+                  <div className={styles.draftCardMeta}>
+                    <span className={styles.metaPill}>{row.className || "Unassigned"}</span>
+                    {row.sectionName ? <span className={styles.metaPillSoft}>Sec {row.sectionName}</span> : null}
+                    {row.sessionName ? <span className={styles.metaPillSoft}>{row.sessionName}</span> : null}
+                    <span className={styles.docs} data-zero={!Number(row.documentCount)}>
+                      <Paperclip size={11} aria-hidden="true" /> {Number(row.documentCount) || 0}
+                    </span>
+                  </div>
+                  <div className={styles.draftCardFoot}>
+                    <span className={styles.cardStamp}>
+                      {formatStamp(row.updatedAt)} · {relativeAge(row.updatedAt)}
+                    </span>
+                    <div className={styles.actions}>
+                      <button
+                        className={styles.deleteBtn}
+                        type="button"
+                        onClick={() => openDelete(row)}
+                        aria-label={`Delete draft ${row.applicationNo}`}
+                        title="Delete draft"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                      <Link className={styles.openBtn} href={`/admissions/new?id=${row.id}`}>
+                        Open <ArrowRight size={13} />
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
         ) : noMatch ? (
           <div className={styles.state}>
             <span className={styles.stateIcon}>
               <Search size={22} />
             </span>
             <h3>No drafts match this filter</h3>
-            <p>Try a different name or class, or clear the filters to see all {rows.length} drafts.</p>
+            <p>Try a different name or class, or clear the filters to view all {rows.length} drafts.</p>
             <button
-              className={`${styles.btn} ${styles.btnPrimary}`}
+              className={styles.btnPrimary}
               type="button"
               onClick={() => {
                 setSearch("");
@@ -453,47 +581,56 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
             </span>
             <h3>No admission drafts yet</h3>
             <p>
-              Start a new admission and press <b>Save Draft</b> in the wizard — it will appear here until it is
+              Start a new admission and click <b>Save Draft</b> in the wizard — it will appear here until it is
               submitted for approval.
             </p>
-            <Link className={`${styles.btn} ${styles.btnPrimary}`} href="/admissions/new">
-              <Plus size={15} /> New draft
+            <Link className={styles.btnPrimary} href="/admissions/new">
+              <Plus size={15} /> Create first draft
             </Link>
           </div>
         )}
       </section>
 
-      {/* ---------------------------------------------------------- 03 flow */}
+      {/* ------------------------------------------------------- workflow */}
       <section className={styles.panel}>
         <div className={styles.panelHead}>
           <div className={styles.panelTitle}>
-            <span className={styles.step}>03</span>
+            <span className={styles.stepBadge}>02</span>
             <div>
               <h2>How a draft becomes an admission</h2>
-              <p>The draft is one step of the same connected admissions workflow.</p>
+              <p>Each draft moves through the same connected admissions pipeline.</p>
             </div>
           </div>
         </div>
         <div className={styles.flow}>
           <article className={styles.flowCard}>
-            <span>1</span>
-            <b>Continue in the wizard</b>
-            <p>Open a draft to finish parents, documents and the fee plan exactly where you left off.</p>
+            <div className={styles.flowTop}>
+              <span className={styles.flowNum}>01</span>
+              <span className={styles.flowIcon}><FileText size={16} /></span>
+            </div>
+            <h3>Continue in the wizard</h3>
+            <p>Open any draft to finish parents, documents and the fee plan right where you left off.</p>
             <Link href="/admissions/new">
               Admit Student <ArrowRight size={13} />
             </Link>
           </article>
           <article className={styles.flowCard}>
-            <span>2</span>
-            <b>Submit for approval</b>
+            <div className={styles.flowTop}>
+              <span className={styles.flowNum}>02</span>
+              <span className={styles.flowIcon}><Send size={16} /></span>
+            </div>
+            <h3>Submit for approval</h3>
             <p>The draft leaves this list and enters the Admission Requests queue with a request number.</p>
             <Link href="/admissions/requests">
               Admission Requests <ArrowRight size={13} />
             </Link>
           </article>
           <article className={styles.flowCard}>
-            <span>3</span>
-            <b>Approved → activated</b>
+            <div className={styles.flowTop}>
+              <span className={styles.flowNum}>03</span>
+              <span className={styles.flowIcon}><CheckCircle2 size={16} /></span>
+            </div>
+            <h3>Approved → activated</h3>
             <p>Approval reserves the student ID, enrollment and invoice; activation opens the student profile.</p>
             <Link href="/admission-management/admission-reports">
               Admission Reports <ArrowRight size={13} />
@@ -502,36 +639,53 @@ export default function AdmissionDraftsView({ page }: { page: PageSpec }) {
         </div>
       </section>
 
-      {/* ---------------------------------------------------------- delete */}
-      <dialog className={styles.dialog} ref={dialogRef} onCancel={(event) => { event.preventDefault(); cancelDelete(); }}>
+      {/* --------------------------------------------------------- delete */}
+      <dialog
+        className={styles.dialog}
+        ref={dialogRef}
+        onCancel={(event) => {
+          event.preventDefault();
+          cancelDelete();
+        }}
+      >
         <div className={styles.dialogHead}>
-          <Trash2 size={17} />
-          <h3>Delete this draft?</h3>
+          <span className={styles.dialogIcon}>
+            <Trash2 size={16} />
+          </span>
+          <div>
+            <h3>Delete this draft?</h3>
+            <p>This action cannot be undone.</p>
+          </div>
         </div>
         <div className={styles.dialogBody}>
           <p>
-            This permanently removes <b>{pendingDelete?.applicationNo}</b> and cannot be undone. Submitted
-            applications can never be deleted from here.
+            Draft <b>{pendingDelete?.applicationNo}</b> will be permanently removed. Submitted applications can never
+            be deleted from this screen.
           </p>
           {pendingDelete ? (
             <div className={styles.dialogTarget}>
               <span className={styles.avatar}>{initials(displayName(pendingDelete))}</span>
-              <span>
+              <div className={styles.whoMeta}>
                 <strong>{displayName(pendingDelete)}</strong>
                 <small>
                   {[pendingDelete.className, pendingDelete.sectionName, pendingDelete.campus]
                     .filter(Boolean)
                     .join(" · ") || "No class yet"}
                 </small>
-              </span>
+              </div>
             </div>
           ) : null}
         </div>
         <div className={styles.dialogActions}>
-          <button className={styles.btn} type="button" disabled={deleting} onClick={cancelDelete}>
+          <button className={styles.btnGhost} type="button" disabled={deleting} onClick={cancelDelete}>
             Cancel
           </button>
-          <button className={`${styles.btn} ${styles.btnDanger}`} type="button" disabled={deleting} onClick={() => void confirmDelete()}>
+          <button
+            className={styles.btnDangerSolid}
+            type="button"
+            disabled={deleting}
+            onClick={() => void confirmDelete()}
+          >
             {deleting ? "Deleting…" : "Delete draft"}
           </button>
         </div>

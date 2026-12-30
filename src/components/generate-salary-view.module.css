@@ -1,47 +1,27 @@
-.page .hero {
-  background: linear-gradient(112deg, #192442, #263759 55%, #315b6a);
+/*
+ * Generate Salary / Payroll HR Review.
+ *
+ * The page shell — masthead, workflow rail, metric tiles, panels,
+ * filters, buttons and the runs table — comes from the dashboard
+ * surface system in attendance-reports.module.css. This file keeps the
+ * payroll-specific pieces: totals, employee cards, the component
+ * breakdown and the runs table column widths.
+ */
+
+.page {
+  /* The voucher tokens inherit the dashboard palette, so every rule
+     below that uses them automatically matches the new theme. */
+  --voucher-ink: var(--text, #101718);
+  --voucher-muted: var(--text-muted, #55605f);
+  --voucher-border: var(--rule, #e0e8e6);
+  --voucher-teal: var(--accent, #087267);
 }
 
-.workflow {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: 5px;
-  max-width: 340px;
-  margin: 0;
-  padding: 8px;
-  border: 1px solid #c2e6e64d;
-  border-radius: 13px;
-  background: #182c48a6;
-  list-style: none;
-}
-
-.workflow li {
-  display: grid;
-  flex: 1 1 auto;
-  justify-items: center;
-  gap: 6px;
-  padding: 8px;
-  color: #e0f2f0;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-align: center;
-}
-
-.workflow li:first-child {
-  border-radius: 8px;
-  color: #163c3d;
-  background: #c8ece3;
-}
-
-.page .filters.filters {
+/* The scope filters sit in the shared filter grid but only need three
+   columns. Higher specificity than the shared rule, so the shared
+   responsive breakpoints are restated here. */
+.page .scopeGrid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.filters label,
-.filters select {
-  width: 100%;
-  min-width: 0;
 }
 
 .hint,
@@ -65,13 +45,13 @@
   border: 1px solid var(--voucher-border);
   border-radius: 11px;
   color: var(--voucher-ink);
-  background: #f3f7fb;
+  background: var(--surface-sunken, #f7fafa);
   overflow-wrap: anywhere;
 }
 
 .totals > div:last-child {
-  border-color: #c7e5db;
-  background: #e8f7f0;
+  border-color: #bfe2dd;
+  background: var(--accent-wash, #e6f2f0);
 }
 
 .totals dt,
@@ -92,8 +72,8 @@
   padding: 9px 10px;
   border: 1px solid var(--voucher-border);
   border-radius: 9px;
-  color: #245550;
-  background: #f6faf9;
+  color: var(--accent-strong, #245550);
+  background: var(--surface-sunken, #f6faf9);
   font-size: 0.82rem;
 }
 
@@ -112,7 +92,7 @@
   border: 1px solid var(--voucher-border);
   border-radius: 11px;
   color: var(--voucher-ink);
-  background: #fff;
+  background: var(--surface, #fff);
   overflow-wrap: anywhere;
 }
 
@@ -130,7 +110,7 @@
 }
 
 .employeeHead strong {
-  color: #116258;
+  color: var(--accent-strong, #116258);
   font-size: 0.9rem;
 }
 
@@ -146,7 +126,7 @@
   margin: 6px 0;
 }
 
-.employee :global(.dpv-chip) {
+.employee :global(.ar-chip) {
   max-width: 100%;
   white-space: normal;
 }
@@ -158,7 +138,7 @@
   margin: 9px 0;
   padding: 9px;
   border-radius: 8px;
-  background: #f4f8fa;
+  background: var(--surface-sunken, #f4f8fa);
 }
 
 .components dd {
@@ -201,7 +181,7 @@
 }
 
 .empty svg {
-  color: #0b7568;
+  color: var(--accent, #0b7568);
 }
 
 .empty strong {
@@ -209,27 +189,59 @@
   font-size: 0.9rem;
 }
 
-.page .runTable th:last-child {
+/* -------- runs table -------- */
+
+.runIdentity {
+  display: grid;
+  gap: 2px;
+}
+
+.runIdentity b {
+  font-size: 12.5px;
+}
+
+.runTable td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--voucher-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.runTable th:last-child {
   width: 21%;
 }
 
-@container voucher-page (max-width: 880px) {
+/* The shared table forces an 860px minimum; the payroll runs table has
+   fewer, narrower columns, so it fits the panel without scrolling. */
+.page .runTable {
+  min-width: 640px;
+}
+
+@media (max-width: 1100px) {
+  .page .scopeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .page .scopeGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container (max-width: 880px) {
   .employeeGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container voucher-page (max-width: 550px) {
-  .page .filters.filters,
+@container (max-width: 550px) {
+  .page .scopeGrid,
   .employeeGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .workflow {
-    max-width: 100%;
-  }
-
-  .workflow li,
   .totals > div {
     padding: 6px;
   }

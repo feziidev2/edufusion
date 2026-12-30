@@ -13,6 +13,9 @@
 export type StaffRole = "admin" | "staff";
 
 export type UserAccountValue = {
+  accountType?: "staff" | "not_staff";
+  staffId?: number | null;
+  emailMode?: "existing" | "new";
   name: string;
   email: string;
   role: StaffRole;
@@ -25,6 +28,7 @@ export type UserAccountValue = {
 };
 
 export type CreatedUser = {
+  staffId?: number | null;
   id: number;
   name: string;
   email: string;
@@ -50,13 +54,24 @@ export function validateUserInput(raw: Record<string, unknown>):
   | { ok: true; value: UserAccountValue }
   | { ok: false; error: string } {
   const fail = (error: string) => ({ ok: false as const, error });
+  const accountType = raw.accountType;
+  if (accountType !== undefined && accountType !== "staff" && accountType !== "not_staff") return fail("Choose Staff or Not Staff.");
+  const isStaff = accountType === "staff";
+  const staffId = isStaff ? Number(raw.staffId) : null;
+  if (isStaff && (!Number.isSafeInteger(staffId) || !staffId || staffId < 1)) return fail("Select a staff member.");
+  if (!isStaff && raw.staffId != null && raw.staffId !== "") return fail("Choose Staff before selecting a staff member.");
+  const emailMode = isStaff ? raw.emailMode : undefined;
+  if (isStaff && emailMode !== "existing" && emailMode !== "new") return fail("Choose Existing Email or New Email.");
 
   const name = text(raw.name, 100);
-  if (!name) return fail("Enter the name of the person you are adding.");
+  if (!name && !isStaff) return fail("Enter the name of the person you are adding.");
 
   const email = text(raw.email, 150).toLowerCase();
-  if (!email) return fail("Enter an email address for the new account.");
-  if (!EMAIL_PATTERN.test(email)) return fail("That email address does not look right.");
+  if (!isStaff || emailMode === "new") {
+    if (!email) return fail("Enter an email address for the new account.");
+    if (!EMAIL_PATTERN.test(email)) return fail("That email address does not look right.");
+    if (isStaff && email.length > 120) return fail("Staff email must be at most 120 characters.");
+  }
 
   const password = typeof raw.password === "string" ? raw.password : "";
   if (!password) return fail("Set a password for the new account.");
@@ -79,5 +94,7 @@ export function validateUserInput(raw: Record<string, unknown>):
     ? Array.from(new Set(raw.modules.filter((key): key is string => typeof key === "string" && key.length <= 80)))
     : undefined;
 
-  return { ok: true, value: { name, email, role, campusScope, modules } };
+  return { ok: true, value: { name, email, role, campusScope, modules,
+    ...(accountType !== undefined ? { accountType, staffId, ...(isStaff ? { emailMode: emailMode as "existing" | "new" } : {}) } : {}),
+  } };
 }

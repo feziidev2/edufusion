@@ -1044,8 +1044,8 @@ export default function AcademicEventsView({ page }: { page: PageSpec }) {
                           <div>
                             <b>{overlap.title}</b>
                             <span>
-                              {overlap.eventType} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {overlap.startsOn}
-                              {overlap.endsOn !== overlap.startsOn ? ` to ${overlap.endsOn}` : ""} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {overlap.kind}
+                              {overlap.eventType} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚· {overlap.startsOn}
+                              {overlap.endsOn !== overlap.startsOn ? ` to ${overlap.endsOn}` : ""} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚· {overlap.kind}
                             </span>
                           </div>
                           {overlap.acknowledged ? (

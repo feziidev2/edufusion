@@ -1,12 +1,11 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import QRCode from "qrcode";
 import bwipjs from "bwip-js/node";
 import { PDFDocument, StandardFonts, appendBezierCurve, clip, closePath, endPath, moveTo, popGraphicsState, pushGraphicsState, rgb, type PDFImage, type PDFFont } from "pdf-lib";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { readStoredFile } from "@/lib/campus-storage";
 import { campusScope } from "@/lib/campus-scope";
 import { CARD_FIELDS, cardFieldText, normalizeCardDesign, type CardDesignLayout, type CardField } from "@/lib/student-card-design";
 import { staffCardCode, staffBarcodeCode } from "@/lib/staff-card-code";
@@ -43,11 +42,11 @@ async function loadCustomDesign(id: string): Promise<CustomDesign | null> {
   if (!row) return null;
   const design: CustomDesign = { id: row.id, name: row.name, campus: row.campus, layout: normalizeCardDesign(typeof row.layout === "string" ? JSON.parse(row.layout) : row.layout), frontAssetId: row.frontAssetId, backAssetId: row.backAssetId };
   if (row.filename && /^[a-f0-9-]{36}\.(png|jpg)$/.test(row.filename)) {
-    design.background = new Uint8Array(await readFile(path.join(process.cwd(), "storage", "student-card-designs", row.filename)));
+    design.background = new Uint8Array(await readStoredFile(["student-card-designs"], row.filename, String(row.campus || "")));
     design.backgroundMime = row.backgroundMime || undefined;
   }
   if (row.backFilename && /^[a-f0-9-]{36}\.(png|jpg)$/.test(row.backFilename)) {
-    design.back = new Uint8Array(await readFile(path.join(process.cwd(), "storage", "student-card-designs", row.backFilename)));
+    design.back = new Uint8Array(await readStoredFile(["student-card-designs"], row.backFilename, String(row.campus || "")));
     design.backMime = row.backMime || undefined;
   }
   return design;

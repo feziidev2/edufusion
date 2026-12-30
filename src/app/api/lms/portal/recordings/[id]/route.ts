@@ -1,10 +1,9 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
-import path from "node:path";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
+import { findStoredFile } from "@/lib/campus-storage";
 import { corsPreflight, corsResponse } from "@/lib/cors";
-import { liveRecordingDirectory } from "@/lib/live-recordings";
 import { passOf, studentMaySeeRecording } from "@/lib/lms-portal-learn";
 
 /**
@@ -48,7 +47,10 @@ async function sendRecording(request: Request, context: { params: Promise<{ id: 
     return NextResponse.json({ error: "That recording file is not valid." }, { status: 400 });
   }
 
-  const filePath = path.join(liveRecordingDirectory(), stored);
+  const filePath = await findStoredFile(["live-recordings"], stored, String(row.campus || ""));
+  if (!filePath) {
+    return NextResponse.json({ error: "The recording file is missing from the server." }, { status: 404 });
+  }
   let size = Number(row.size_bytes || 0);
   try {
     const info = await stat(filePath);

@@ -6,15 +6,17 @@ import {
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
-  Chip,
-  MetricStrip,
-  Panel,
-  RosterRibbon,
   SplitBar,
-  StepRail,
-  StudentHero,
   studentStyles,
 } from "@/components/student-management-ui";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 import {
   DEFAULT_COLUMNS,
   REPORT_LABELS,
@@ -228,35 +230,48 @@ export default function StudentInfoReportsView({ page }: { page: PageSpec }) {
   }, [result]);
 
   return (
-    <section className={studentStyles.page}>
-      <StudentHero
+    <section className={staffStyles.page}>
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={resetFilters} type="button"><RefreshCw size={15} />Reset filters</button>
-          <button className={studentStyles.heroBtn} disabled={loading || !result?.total} onClick={() => window.print()} type="button"><Printer size={15} />Print report</button>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={loading || !options?.canExport || !result?.total} onClick={() => void run("export")} type="button">
+          <button className={staffStyles.btn} disabled={loading} onClick={resetFilters} type="button"><RefreshCw size={15} />Reset filters</button>
+          <button className={staffStyles.btn} disabled={loading || !result?.total} onClick={() => window.print()} type="button"><Printer size={15} />Print report</button>
+          <button
+            className={staffStyles.heroLink}
+            disabled={loading || !options?.canExport || !result?.total}
+            onClick={() => void run("export")}
+            style={{ border: 0, cursor: loading || !options?.canExport || !result?.total ? "not-allowed" : "pointer", opacity: loading || !options?.canExport || !result?.total ? 0.55 : 1 }}
+            type="button"
+          >
             <Download size={15} />Export CSV
           </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={result ? `${result.total} rows in ${REPORT_LABELS[result.report]}` : "No report generated yet"}
-          people={(result?.rows ?? []).slice(0, 7).map((row) => ({ name: String(row.fullName ?? row.name ?? row.admissionNo ?? "") }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={[
-        { label: "Rows", value: result?.total ?? 0, detail: "In the generated report", tone: "blue", icon: <Users size={18} /> },
-        { label: "Columns", value: columns.length, detail: "Selected for output", tone: "violet", icon: <BarChart3 size={18} /> },
-        { label: "Sensitive Columns", value: maskedCount, detail: options ? MASK_LABEL[options.maskLevel] : "—", tone: "amber", icon: <EyeOff size={18} /> },
-        { label: "Export Permission", value: options?.canExport ? "Yes" : "No", detail: options ? `Requires: ${options.exportRole}` : "—", tone: "green", icon: <ShieldAlert size={18} /> },
+      <StaffChannel
+        icon={<BarChart3 size={17} />}
+        tag={options?.canExport ? "Export Enabled" : "View Only"}
+        tagOn={Boolean(options?.canExport)}
+        title="Report privacy policy"
+      >
+        {result
+          ? `${result.total} rows generated in ${REPORT_LABELS[result.report]} · Sensitive fields: ${MASK_LABEL[result.maskLevel]}.`
+          : "Pick a report, narrow the school scope, and press Generate report. Sensitive identifiers stay masked by default."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Rows", value: result?.total ?? 0, icon: <Users size={18} /> },
+        { label: "Columns", value: columns.length, icon: <BarChart3 size={18} /> },
+        { label: "Sensitive Columns", value: maskedCount, icon: <EyeOff size={18} /> },
+        { label: "Export Permission", value: options?.canExport ? "Yes" : "No", icon: <ShieldAlert size={18} /> },
       ]} />
 
-      <StepRail active={result ? 2 : 1} steps={["Filters", "Columns", "Report"]} />
+      <StaffRail active={result ? 2 : 1} steps={["Filters", "Columns", "Report"]} />
 
-      <Panel
-        aside={<Chip label="Scope" value={filters.campus || "All campuses"} tone="teal" />}
+      <StaffPanel
+        controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{filters.campus || "All campuses"}</span>}
         step="01"
         subtitle="Pick the report, narrow the school scope, then generate it. Sensitive identifiers stay masked by default."
         title="Report filters"
@@ -306,7 +321,7 @@ export default function StudentInfoReportsView({ page }: { page: PageSpec }) {
             <span>Missing documents only</span>
           </label>
           <div className={studentStyles.controls}>
-            <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={loading || !columns.length} onClick={() => void run("view")} type="button">
+            <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={loading || !columns.length} onClick={() => void run("view")} type="button">
               <Search size={15} />{loading ? "Generating…" : "Generate report"}
             </button>
           </div>
@@ -314,11 +329,11 @@ export default function StudentInfoReportsView({ page }: { page: PageSpec }) {
         {options && !options.canExport ? (
           <p className={studentStyles.fieldHint}><Lock size={12} /> Export is restricted to <strong>{options.exportRole}</strong>. You can view reports but not save them to a file.</p>
         ) : null}
-      </Panel>
+      </StaffPanel>
 
         {insights.length ? (
-          <Panel
-            aside={<Chip label="Breakdowns" value={insights.length} tone="teal" />}
+          <StaffPanel
+            controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{insights.length} Breakdowns</span>}
             step="02"
             subtitle="Head-count breakdowns calculated from the generated rows."
             title="Report insights"
@@ -330,18 +345,17 @@ export default function StudentInfoReportsView({ page }: { page: PageSpec }) {
                 </div>
               ))}
             </div>
-          </Panel>
+          </StaffPanel>
         ) : null}
 
-        <Panel
-          aside={<>
-            <Chip label="Rows" value={result?.total ?? 0} tone="slate" />
-            <button className={studentStyles.filterBtn} onClick={() => setPickerOpen(true)} type="button">
+        <StaffPanel
+          controls={<>
+            <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{result?.total ?? 0} Rows</span>
+            <button className={staffStyles.btn} onClick={() => setPickerOpen(true)} type="button">
               <Check size={15} />Columns ({columns.length})
             </button>
           </>}
-          flush
-          step="02"
+          step={insights.length ? "03" : "02"}
           subtitle={result
             ? `${result.total} row(s) · sensitive columns are ${MASK_LABEL[result.maskLevel].toLowerCase()}`
             : "Set your filters, choose the columns, then press Generate Report."}
@@ -354,7 +368,7 @@ export default function StudentInfoReportsView({ page }: { page: PageSpec }) {
             <div className="sir-pagination"><span>Page {currentPage} of {pageCount}</span><div><button className="btn secondary" disabled={currentPage === 1} onClick={() => setPageNumber(currentPage - 1)} type="button">Previous</button><button className="btn secondary" disabled={currentPage === pageCount} onClick={() => setPageNumber(currentPage + 1)} type="button">Next</button></div></div>
             <div className="sir-print-all"><table className="sir-table"><thead><tr><th scope="col">#</th>{displayColumns.map((key) => <th scope="col" key={key}>{availableColumns.find((item) => item.key === key)?.label ?? key}</th>)}</tr></thead><tbody>{result.rows.map((row, index) => <tr key={`${row.admissionNo ?? index}-${index}`}><td>{index + 1}</td>{displayColumns.map((key) => <td key={key}>{row[key] || "—"}</td>)}</tr>)}</tbody></table></div>
           </div> : <div className="sir-empty-state"><BarChart3 size={24} /><strong>Ready to build a report</strong><span>Select the filters and columns, then generate the report.</span></div>}
-        </Panel>
+        </StaffPanel>
 
       {pickerOpen ? (
         <div className="xml-modal-backdrop" onClick={() => setPickerOpen(false)}>

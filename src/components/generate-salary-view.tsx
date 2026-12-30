@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
-import styles from "./student-vouchers-view.module.css";
+import reportStyles from "./attendance-reports.module.css";
 import salaryStyles from "./generate-salary-view.module.css";
 
 /**
@@ -24,6 +24,11 @@ import salaryStyles from "./generate-salary-view.module.css";
  *    per-staff gross/deductions/net preview. Missing attendance/rates
  *    flag > Generate Draft Payroll > HR review > finance approve.
  *    Unique employee+period rule duplicate payroll roke."
+ *
+ * The page shell — masthead, workflow rail, metric tiles, panels,
+ * filters and the runs table — comes from the dashboard surface system
+ * in attendance-reports.module.css, so Payroll HR Review reads as one
+ * product with the dashboard and the attendance screens.
  */
 
 type Structure = { baseSalary: number; allowances: number; deductionRate: number; overtimeRate: number; isActive: boolean } | null;
@@ -104,13 +109,20 @@ async function api(url: string, options: RequestInit = {}) {
 }
 
 function statusChip(status: string) {
-  if (status === "Approved") return "dpv-chip dpv-chip-green";
-  if (status === "HR Review") return "dpv-chip dpv-chip-blue";
-  if (status === "Posted") return "dpv-chip dpv-chip-purple";
-  return "dpv-chip dpv-chip-orange";
+  if (status === "Approved") return "ar-chip ar-green";
+  if (status === "HR Review") return "ar-chip ar-teal";
+  if (status === "Posted") return "ar-chip ar-purple";
+  return "ar-chip ar-orange";
 }
 
-export default function GenerateSalaryView({ page }: { page: PageSpec }) {
+/** The three stages every payroll run travels through. */
+const WORKFLOW = [
+  { icon: ClipboardList, label: "Draft payroll" },
+  { icon: Users, label: "HR review" },
+  { icon: BadgeCheck, label: "Finance approval" },
+];
+
+export default function GenerateSalaryView({ page, reviewOnly = false }: { page: PageSpec; reviewOnly?: boolean }) {
   const [error, setError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const notify = (message: string) => {
@@ -127,7 +139,8 @@ export default function GenerateSalaryView({ page }: { page: PageSpec }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const listingRequest = useRef(0);
-  const runs = listing?.options.runs ?? [];
+  const runs = (listing?.options.runs ?? []).filter(run => !reviewOnly ||
+    (["Draft", "HR Review"].includes(run.status) && (!period || run.period === period)));
 
   const load = useCallback(async () => {
     const request = ++listingRequest.current;
@@ -136,14 +149,14 @@ export default function GenerateSalaryView({ page }: { page: PageSpec }) {
       const data = (await api(`/api/salary-management/generate?campus=${encodeURIComponent(campus)}&departmentId=${departmentId}`, { cache: "no-store" })) as Listing;
       if (request !== listingRequest.current) return;
       setListing(data);
-      setPeriod((current) => current || data.options.periods[0] || "");
+      if (!reviewOnly) setPeriod((current) => current || data.options.periods[0] || "");
       setError("");
     } catch (err) {
       if (request === listingRequest.current) setError(err instanceof Error ? err.message : "The salary screen could not be loaded.");
     } finally {
       if (request === listingRequest.current) setLoading(false);
     }
-  }, [campus, departmentId]);
+  }, [campus, departmentId, reviewOnly]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -237,50 +250,95 @@ export default function GenerateSalaryView({ page }: { page: PageSpec }) {
   const metricIcons = [Users, CalendarClock, ClipboardList, BadgeCheck];
 
   return (
-    <section className={`dpv-page ${styles.page} ${salaryStyles.page}`}>
-      <header className={`${styles.hero} ${salaryStyles.hero}`}>
-        <div>
-          <p className={styles.eyebrow}>{page.module}</p>
+    <section className={`${reportStyles.page} ${salaryStyles.page}`}>
+      {/* ---------------- masthead (dashboard theme) ---------------- */}
+      <header className={reportStyles.masthead}>
+        <div className={reportStyles.mastCopy}>
+          <p className={reportStyles.mastEyebrow}>
+            <ClipboardList size={14} /> {page.module}
+          </p>
           <h1>{page.title}</h1>
-          <p>Review employee pay and deductions before sending a payroll draft for approval.</p>
+          <p className={reportStyles.mastSub}>
+            {reviewOnly
+              ? "Review draft payroll and record HR review. Finance approval remains a separate step on Generate Salary."
+              : "Review employee pay and deductions before sending a payroll draft for approval."}
+          </p>
         </div>
-        <ol className={salaryStyles.workflow} aria-label="Payroll approval stages">
-          <li><ClipboardList size={17} />Draft payroll</li>
-          <li><Users size={17} />HR review</li>
-          <li><BadgeCheck size={17} />Finance approval</li>
-        </ol>
+        <div className={reportStyles.mastActions}>
+          <button
+            className={`${reportStyles.mastBtn} ${reportStyles.mastBtnGhost}`}
+            disabled={loading || busy}
+            onClick={() => void load()}
+            type="button"
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
       </header>
 
-      <section className={styles.metrics} aria-label="Payroll summary">
+      {/* ---------------- approval workflow rail ---------------- */}
+      <nav aria-label="Payroll approval stages">
+        <ol className={reportStyles.rail}>
+          {WORKFLOW.map((step, index) => (
+            <li
+              key={step.label}
+              className={`${reportStyles.railItem} ${index === 0 ? reportStyles.railActive : ""}`}
+            >
+              <span className={reportStyles.railBtn}>
+                <span className={reportStyles.railDot}>
+                  <step.icon size={13} />
+                </span>
+                {step.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {/* ---------------- metric tiles ---------------- */}
+      <section className={reportStyles.metricGrid} aria-label="Payroll summary">
         {page.metrics.map((metric, index) => {
-          const Icon = metricIcons[index];
+          const Icon = metricIcons[index] ?? Users;
           return (
-            <article className={styles.metric} key={metric.label}>
-              <span className={styles.metricIcon} data-tone={metric.tone}><Icon size={18} /></span>
-              <div><span>{metric.label}</span><strong>{values[index] ?? "—"}</strong></div>
+            <article className={reportStyles.metric} key={metric.label}>
+              <span className={reportStyles.metricIcon}>
+                <Icon size={18} />
+              </span>
+              <div className={reportStyles.metricBody}>
+                <span className={reportStyles.metricLabel}>{metric.label}</span>
+                <strong className={reportStyles.metricValue}>{values[index] ?? "—"}</strong>
+              </div>
             </article>
           );
         })}
       </section>
 
-      {error ? <div className="form-message error" role="alert">{error}</div> : null}
-      {toast ? <div className="form-message saved" role="status">{toast}</div> : null}
+      {error ? (
+        <div className={`${reportStyles.notice} ${reportStyles.noticeBad}`} role="alert">
+          <AlertTriangle size={16} /> {error}
+          <button className={reportStyles.noticeX} onClick={() => setError("")} type="button">×</button>
+        </div>
+      ) : null}
+      {toast ? (
+        <div className={`${reportStyles.notice} ${reportStyles.noticeOk}`} role="status">
+          <BadgeCheck size={16} /> {toast}
+          <button className={reportStyles.noticeX} onClick={() => setToast(null)} type="button">×</button>
+        </div>
+      ) : null}
 
       {/* -------- scope selectors -------- */}
-      <section className={styles.register} aria-labelledby="payroll-scope-heading">
-        <div className={styles.sectionHead}>
-          <div className={styles.headingGroup}>
-            <span className={styles.sectionIcon}><CalendarClock size={19} /></span>
-            <div>
-              <h2 id="payroll-scope-heading">Payroll scope</h2>
-              <p>Choose which employees and pay period to include.</p>
-            </div>
+      <section className={reportStyles.panel} aria-labelledby="payroll-scope-heading">
+        <div className={reportStyles.panelHead}>
+          <div className={reportStyles.panelTitle}>
+            <h2 id="payroll-scope-heading">Payroll scope</h2>
+            <p>Choose which employees and pay period to include.</p>
           </div>
         </div>
-        <div className={`dpv-grid ${styles.filters} ${salaryStyles.filters}`}>
+        <div className={`${reportStyles.filterGrid} ${salaryStyles.scopeGrid}`}>
           <label>
             <span>Payroll month *</span>
             <select disabled={busy} onChange={(e) => { setPeriod(e.target.value); clearPreview(); }} value={period}>
+              {reviewOnly && <option value="">All periods</option>}
               {(listing?.options.periods ?? []).map((p) => (
                 <option key={p} value={p}>
                   {p}
@@ -310,28 +368,42 @@ export default function GenerateSalaryView({ page }: { page: PageSpec }) {
             </select>
           </label>
         </div>
-        <div className={styles.filterActions}>
-          <button className="btn primary" ref={previewButton} disabled={busy || loading || !period || !listing} onClick={() => void runPreview()} type="button">
-            Load payroll preview <ArrowRight size={16} />
-          </button>
-          <small className={salaryStyles.hint}>Review flags and approved manual adjustments before creating a draft.</small>
-        </div>
+        {!reviewOnly && (
+          <div className={reportStyles.filterActions}>
+            <button
+              className={`${reportStyles.btn} ${reportStyles.btnAccent}`}
+              ref={previewButton}
+              disabled={busy || loading || !period || !listing}
+              onClick={() => void runPreview()}
+              type="button"
+            >
+              Load payroll preview <ArrowRight size={16} />
+            </button>
+            <small className={salaryStyles.hint}>Review flags and approved manual adjustments before creating a draft.</small>
+          </div>
+        )}
       </section>
 
-      {preview ? (
-        <section className={styles.preview} aria-labelledby="salary-preview-heading">
-          <div className={styles.sectionHead}>
-            <div className={styles.headingGroup}>
-              <span className={styles.sectionIcon}><ClipboardList size={19} /></span>
-              <div>
-                <h2 id="salary-preview-heading" tabIndex={-1} ref={previewHeading}>Payroll preview</h2>
-                <p>{period} · {campus} · {preview.rows.length} {preview.rows.length === 1 ? "employee" : "employees"}</p>
-              </div>
+      {!reviewOnly && preview ? (
+        <section className={reportStyles.panel} aria-labelledby="salary-preview-heading">
+          <div className={reportStyles.panelHead}>
+            <div className={reportStyles.panelTitle}>
+              <h2 id="salary-preview-heading" tabIndex={-1} ref={previewHeading}>Payroll preview</h2>
+              <p>{period} · {campus} · {preview.rows.length} {preview.rows.length === 1 ? "employee" : "employees"}</p>
             </div>
-            <button className="btn secondary" disabled={busy} onClick={() => {
-              clearPreview();
-              previewButton.current?.focus();
-            }} type="button">Discard preview</button>
+            <div className={reportStyles.panelControls}>
+              <button
+                className={`${reportStyles.btn} ${reportStyles.btnGhost}`}
+                disabled={busy}
+                onClick={() => {
+                  clearPreview();
+                  previewButton.current?.focus();
+                }}
+                type="button"
+              >
+                Discard preview
+              </button>
+            </div>
           </div>
           <dl className={salaryStyles.totals} aria-label="Payroll totals">
             <div><dt>Gross pay</dt><dd>PKR {money(preview.totals.gross)}</dd></div>
@@ -362,7 +434,7 @@ export default function GenerateSalaryView({ page }: { page: PageSpec }) {
                   <strong>PKR {money(row.net)}<small>Net pay</small></strong>
                 </div>
                 <small className={salaryStyles.attendance}>{row.presentDays} present · {row.absentDays} absent · {row.halfDays} half days · {row.lateDays} late</small>
-                <span className={row.flags ? (row.hasAttendance && row.hasStructure ? "dpv-chip dpv-chip-orange" : "dpv-chip dpv-chip-red") : "dpv-chip dpv-chip-green"}>
+                <span className={row.flags ? (row.hasAttendance && row.hasStructure ? "ar-chip ar-orange" : "ar-chip ar-red") : "ar-chip ar-green"}>
                   {row.flags || "No flags"}
                 </span>
                 <dl className={salaryStyles.components}>
@@ -380,13 +452,13 @@ export default function GenerateSalaryView({ page }: { page: PageSpec }) {
             ))}
           </div>
           {preview.rows.length ? (
-            <div className={styles.filterActions}>
+            <div className={reportStyles.filterActions}>
               {previewStale ? (
-                <button className="btn secondary" disabled={busy} onClick={() => void runPreview()} type="button">
+                <button className={`${reportStyles.btn} ${reportStyles.btnGhost}`} disabled={busy} onClick={() => void runPreview()} type="button">
                   <RefreshCw size={14} />Recalculate preview
                 </button>
               ) : null}
-              <button className="btn primary" disabled={busy || previewStale} onClick={() => void generate()} type="button">
+              <button className={`${reportStyles.btn} ${reportStyles.btnAccent}`} disabled={busy || previewStale} onClick={() => void generate()} type="button">
                 <Send size={14} />Generate Draft Payroll
               </button>
               {previewStale ? <small className={salaryStyles.hint} role="status">Recalculate to include the edited adjustments.</small> : null}
@@ -396,64 +468,61 @@ export default function GenerateSalaryView({ page }: { page: PageSpec }) {
       ) : null}
 
       {/* -------- runs register -------- */}
-      <section className={styles.register} aria-labelledby="salary-runs-heading">
-        <div className={styles.sectionHead}>
-          <div className={styles.headingGroup}>
-            <span className={styles.sectionIcon}><Users size={19} /></span>
-            <div>
-              <h2 id="salary-runs-heading">Payroll runs</h2>
-              <p>Review drafts and track their approval status.</p>
-            </div>
+      <section className={reportStyles.panel} aria-labelledby="salary-runs-heading">
+        <div className={reportStyles.panelHead}>
+          <div className={reportStyles.panelTitle}>
+            <h2 id="salary-runs-heading">{reviewOnly ? "HR payroll review queue" : "Payroll runs"}</h2>
+            <p>Review drafts and track their approval status.</p>
           </div>
-          <button className="btn secondary" disabled={loading || busy} onClick={() => void load()} type="button">
-            <RefreshCw size={15} />Refresh
-          </button>
+          <div className={reportStyles.panelControls}>
+            <button className={`${reportStyles.btn} ${reportStyles.btnGhost}`} disabled={loading || busy} onClick={() => void load()} type="button">
+              <RefreshCw size={15} />Refresh
+            </button>
+          </div>
         </div>
         {runs.length ? (
-          <div className={styles.tableWrap} aria-busy={loading}>
-            <table className={`dpv-table ${styles.invoiceTable} ${salaryStyles.runTable}`} role="table" aria-label="Payroll run history">
-              <thead role="rowgroup">
-                <tr role="row">
-                  <th scope="col" role="columnheader">Run / period</th>
-                  <th scope="col" role="columnheader">Campus · department</th>
-                  <th scope="col" role="columnheader">Employees</th>
-                  <th scope="col" role="columnheader">Net total (PKR)</th>
-                  <th scope="col" role="columnheader">Status</th>
-                  <th scope="col" role="columnheader">Actions</th>
+          <div className={reportStyles.tableWrap} aria-busy={loading}>
+            <table className={`${reportStyles.arTable} ${salaryStyles.runTable}`} aria-label="Payroll run history">
+              <thead>
+                <tr>
+                  <th scope="col">Run / period</th>
+                  <th scope="col">Campus · department</th>
+                  <th scope="col">Employees</th>
+                  <th scope="col">Net total (PKR)</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
-              <tbody role="rowgroup">
+              <tbody>
               {
                 runs.map((run) => (
-                  <tr role="row" key={run.id}>
-                    <td role="cell" className={salaryStyles.runIdentity}>
+                  <tr key={run.id}>
+                    <td className={salaryStyles.runIdentity}>
                       <b>#{run.id}</b>
                       <small>{run.period}</small>
                       <small>by {run.generatedBy} {run.generatedAt}</small>
                     </td>
-                    <td role="cell">
-                      <span className={styles.cellLabel}>Campus · department</span>
+                    <td>
                       <small>{run.campus}</small>
                       <small>{run.departmentName || "All departments"}</small>
                     </td>
-                    <td role="cell"><span className={styles.cellLabel}>Employees</span>{run.lineCount}</td>
-                    <td role="cell"><span className={styles.cellLabel}>Net total (PKR)</span><b>{money(run.netTotal)}</b></td>
-                    <td role="cell">
-                      <span className={styles.cellLabel}>Status</span>
+                    <td>{run.lineCount}</td>
+                    <td><b>{money(run.netTotal)}</b></td>
+                    <td>
                       <span className={statusChip(run.status)}>{run.status}</span>
                       {run.approvedBy ? <small>approved by {run.approvedBy} {run.approvedAt}</small> : null}
                     </td>
-                    <td role="cell" className={styles.actionCell}>
-                      <div className="dpv-btnrow">
+                    <td>
+                      <div className={reportStyles.panelControls}>
                         {run.status === "Draft" ? (
-                          <button className="btn primary dpv-smallbtn" disabled={busy} onClick={() => void move("hr-review", run)} type="button">
+                          <button className={`${reportStyles.btn} ${reportStyles.btnAccent} ${reportStyles.btnSm}`} disabled={busy} onClick={() => void move("hr-review", run)} type="button">
                             <Send size={12} />
                             HR Review
                           </button>
                         ) : null}
-                        {run.status === "HR Review" ? (
+                        {run.status === "HR Review" && reviewOnly ? <small>HR reviewed · awaiting finance</small> : run.status === "HR Review" ? (
                           isAdmin ? (
-                            <button className="btn primary dpv-smallbtn" disabled={busy} onClick={() => void move("finance-approve", run)} type="button">
+                            <button className={`${reportStyles.btn} ${reportStyles.btnAccent} ${reportStyles.btnSm}`} disabled={busy} onClick={() => void move("finance-approve", run)} type="button">
                               <BadgeCheck size={12} />
                               Finance Approve
                             </button>

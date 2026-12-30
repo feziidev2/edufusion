@@ -1211,6 +1211,7 @@ export async function GET(request: Request) {
         `SELECT id, campus, session_name AS sessionName, billing_month AS billingMonth,
                 DATE_FORMAT(issue_date, '%Y-%m-%d') AS issueDate, DATE_FORMAT(due_date, '%Y-%m-%d') AS dueDate,
                 COALESCE(class_name, '') AS className, COALESCE(section_name, '') AS sectionName,
+                COALESCE(job_kind, 'Monthly') AS jobKind, COALESCE(reference, '') AS reference, COALESCE(fee_head, '') AS feeHead,
                 status, total_records AS totalRecords, success_count AS successCount, error_count AS errorCount,
                 retry_count AS retryCount, created_by AS createdBy, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS createdAt,
                 DATE_FORMAT(issued_at, '%Y-%m-%d %H:%i') AS issuedAt
@@ -1265,6 +1266,7 @@ export async function GET(request: Request) {
         `SELECT id, campus, session_name AS sessionName, billing_month AS billingMonth,
                 DATE_FORMAT(issue_date, '%Y-%m-%d') AS issueDate, DATE_FORMAT(due_date, '%Y-%m-%d') AS dueDate,
                 COALESCE(class_name, '') AS className, COALESCE(section_name, '') AS sectionName,
+                COALESCE(job_kind, 'Monthly') AS jobKind, COALESCE(reference, '') AS reference, COALESCE(fee_head, '') AS feeHead,
                 status, total_records AS totalRecords, success_count AS successCount, error_count AS errorCount,
                 retry_count AS retryCount, created_by AS createdBy, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS createdAt,
                 DATE_FORMAT(issued_at, '%Y-%m-%d %H:%i') AS issuedAt, COALESCE(notes, '') AS notes
@@ -1776,6 +1778,13 @@ export async function POST(request: Request) {
         const invoiceId = Number((invoiceResult as { insertId: number }).insertId);
         const invoiceNo = `INV-CUS-${String(invoiceId).padStart(5, "0")}`;
         await db.query(`UPDATE fee_invoices SET invoice_no = ? WHERE id = ?`, [invoiceNo, invoiceId]);
+        // Itemise the bill so the fee head shows on the invoice, the student
+        // profile and every payment screen that lists what a bill contains.
+        await db.query(
+          `INSERT INTO fee_invoice_items (invoice_id, fee_type, description, amount, refundable)
+           VALUES (?, ?, ?, ?, ?)`,
+          [invoiceId, feeHead, reason || "Custom fee", row.amount, row.refundable ? 1 : 0],
+        );
 
         const key = duplicateKey({
           admissionNo: row.admissionNo,

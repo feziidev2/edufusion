@@ -684,7 +684,7 @@ export default function GenerateMonthlyFeeView({ page, reviewJobId }: { page: Pa
                   {errorRows.map((row) => (
                     <div className="fm-error" key={row.admissionNo}>
                       <b>
-                        {row.studentName} Ã‚Â· {row.className} {row.sectionName}
+                        {row.studentName} Ã‚· {row.className} {row.sectionName}
                       </b>
                       <ul>
                         {row.errors.map((problem) => (
@@ -774,8 +774,8 @@ export default function GenerateMonthlyFeeView({ page, reviewJobId }: { page: Pa
                 <div>
                   <h2>Draft for {monthLabel(job.billingMonth)}</h2>
                   <p>
-                    {job.totalRecords} record(s) Ã‚Â· {job.successCount} created Ã‚Â· {job.errorCount} with errors
-                    {job.retryCount ? ` Ã‚Â· ${job.retryCount} retry` : ""}
+                    {job.totalRecords} record(s) Ã‚· {job.successCount} created Ã‚· {job.errorCount} with errors
+                    {job.retryCount ? ` Ã‚· ${job.retryCount} retry` : ""}
                   </p>
                 </div>
                 <div className="fm-job-actions">
@@ -888,7 +888,7 @@ export default function GenerateMonthlyFeeView({ page, reviewJobId }: { page: Pa
                   <li key={plan.id}>
                     <b>{plan.feeHead}</b>
                     <span>
-                      {money(plan.amount)} Ã‚Â· {plan.frequency} Ã‚Â· from {plan.effectiveFrom}
+                      {money(plan.amount)} Ã‚· {plan.frequency} Ã‚· from {plan.effectiveFrom}
                     </span>
                     {plan.taxRate > 0 ? <em>{plan.taxName} {plan.taxRate}%</em> : null}
                     {plan.includeTransport === 1 ? <em>transport included</em> : null}
@@ -910,10 +910,10 @@ export default function GenerateMonthlyFeeView({ page, reviewJobId }: { page: Pa
                   <li key={entry.id}>
                     <button onClick={() => openJob(entry.id)} type="button">
                       <b>
-                        {monthLabel(entry.billingMonth)} Ã‚Â· {entry.className || "All classes"}
+                        {monthLabel(entry.billingMonth)} Ã‚· {entry.className || "All classes"}
                       </b>
                       <span>
-                        {entry.successCount} ok / {entry.errorCount} failed Ã‚Â· {entry.status}
+                        {entry.successCount} ok / {entry.errorCount} failed Ã‚· {entry.status}
                       </span>
                       <em>{entry.createdAt}</em>
                     </button>

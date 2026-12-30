@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getSessionUser } from "@/lib/auth";
+import { getCampusAccess } from "@/lib/campus-access";
+import { createCampusPrincipal } from "@/lib/campus-principal";
+import { ensureCampusUploadFolder } from "@/lib/campus-storage";
 import { campusRecords, setCampusUsers, validateCampusInput } from "@/lib/campuses";
 import { db } from "@/lib/db";
 
@@ -27,10 +30,17 @@ export async function GET() {
   if (!user) return json({ error: "Unauthorized" }, 401);
 
   try {
-    const [active] = await db.query(
-      "SELECT name FROM campuses WHERE status = 'Active' ORDER BY sort_order, name",
-    );
-    const records = await campusRecords();
+    const access = await getCampusAccess(user);
+    const allRecords = await campusRecords();
+    // A campus principal (or a granted staff member) only ever sees their own
+    // campuses; the main administrator sees the whole registry.
+    const records = access.allowedCampusNames === null
+      ? allRecords
+      : allRecords.filter((record) => access.allowedCampusNames!.includes(record.name));
+    const campuses = records
+      .filter((record) => record.status === "Active")
+      .sort((first, second) => first.sortOrder - second.sortOrder || first.name.localeCompare(second.name))
+      .map((record) => record.name);
     const stats = {
       total: records.length,
       active: records.filter((record) => record.status === "Active").length,
@@ -41,8 +51,10 @@ export async function GET() {
     };
 
     return json({
-      canEdit: user.role === "admin",
-      campuses: (active as RowDataPacket[]).map((row) => String(row.name)),
+      canEdit: access.isMainAdmin,
+      isCampusPrincipal: access.restricted,
+      campusName: access.campusName,
+      campuses,
       records,
       stats,
     });
@@ -55,7 +67,10 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return json({ error: "Sign in to continue." }, 401);
-  if (user.role !== "admin") return json({ error: "Only administrators can manage campuses." }, 403);
+  const access = await getCampusAccess(user);
+  if (!access.isMainAdmin) {
+    return json({ error: "Only the main administrator can register a new campus." }, 403);
+  }
 
   let raw: Record<string, unknown>;
   try {
@@ -104,9 +119,38 @@ export async function POST(request: Request) {
         value.sortOrder,
       ],
     );
-    await setCampusUsers(connection, result.insertId, value.allowedUserIds);
+    // Every new campus gets its own principal login: a generated email and
+    // password, a users row bound to this campus, and a campus grant.
+    const principal = await createCampusPrincipal(connection, {
+      campusId: Number(result.insertId),
+      campusCode: value.code,
+      campusName: value.name,
+      principalName: value.principal,
+    });
+    const allowedUserIds = [...new Set([...value.allowedUserIds, principal.userId])];
+    await setCampusUsers(connection, result.insertId, allowedUserIds);
     await connection.commit();
-    return json({ ok: true, id: result.insertId, message: `Campus "${value.name}" created.` }, 201);
+    // Every campus gets its own uploads folder named after it. A filesystem
+    // problem must not undo the campus that already exists in the database.
+    try {
+      await ensureCampusUploadFolder(value.name);
+    } catch (error) {
+      console.error("Campus upload folder create failed:", error);
+    }
+    return json(
+      {
+        ok: true,
+        id: result.insertId,
+        message: `Campus "${value.name}" created. Principal login ${principal.email} is ready.`,
+        principal: {
+          name: principal.name,
+          email: principal.email,
+          password: principal.password,
+          campus: value.name,
+        },
+      },
+      201,
+    );
   } catch (error) {
     await connection.rollback();
     console.error("Campus create failed:", error);

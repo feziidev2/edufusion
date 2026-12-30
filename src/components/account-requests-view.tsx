@@ -15,14 +15,16 @@ import {
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
-  Chip,
-  MetricStrip,
-  Panel,
-  RosterRibbon,
-  StepRail,
-  StudentHero,
   studentStyles,
 } from "@/components/student-management-ui";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 
 type RequestRow = {
   id: number;
@@ -335,29 +337,44 @@ export default function AccountRequestsView({ page }: { page: PageSpec }) {
   const setFilter = (key: keyof Filters, value: string) => setFilters((c) => ({ ...c, [key]: value }));
 
   return (
-    <section className={studentStyles.page}>
-      <StudentHero
+    <section className={staffStyles.page}>
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={() => void load()} type="button"><RefreshCw size={15} />Refresh</button>
-          <button className={studentStyles.heroBtn} disabled={loading || !(showParentAccounts ? filteredParentAccounts.length : requests.length)} onClick={exportCsv} type="button"><Download size={15} />Export CSV</button>
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={loading} onClick={() => void load()} type="button"><RefreshCw size={15} />Refresh</button>
+          <button
+            className={staffStyles.heroLink}
+            disabled={loading || !(showParentAccounts ? filteredParentAccounts.length : requests.length)}
+            onClick={exportCsv}
+            style={{ border: 0, cursor: loading || !(showParentAccounts ? filteredParentAccounts.length : requests.length) ? "not-allowed" : "pointer", opacity: loading || !(showParentAccounts ? filteredParentAccounts.length : requests.length) ? 0.55 : 1 }}
+            type="button"
+          >
+            <Download size={15} />Export CSV
+          </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={pendingCount ? `${pendingCount} requests awaiting staff review` : "No requests waiting for review"}
-          people={visible.slice(0, 7).map((row) => ({ name: row.contactName || row.childName }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={[
-        { label: "Pending Requests", value: pendingCount, detail: "Awaiting staff review", tone: "amber", icon: <ShieldAlert size={18} /> },
-        { label: "Approved Today", value: approvedToday, detail: "Linked and invite sent", tone: "green", icon: <BadgeCheck size={18} /> },
-        { label: "Rejected Today", value: rejectedToday, detail: "Rejected with reason", tone: "rose", icon: <XCircle size={18} /> },
-        { label: "Showing", value: shownCount, detail: `of ${shownTotal} ${showParentAccounts ? "parent accounts" : "requests"}`, tone: "blue", icon: <Filter size={18} /> },
+      <StaffChannel
+        icon={<ShieldAlert size={17} />}
+        tag={pendingCount ? `${pendingCount} Pending` : "All Clear"}
+        tagOn={pendingCount === 0}
+        title="Parent verification queue"
+      >
+        {pendingCount
+          ? `${pendingCount} account request${pendingCount === 1 ? "" : "s"} awaiting staff verification before invite link issuance.`
+          : "No parent account requests waiting for review right now."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Pending Requests", value: pendingCount, icon: <ShieldAlert size={18} /> },
+        { label: "Approved Today", value: approvedToday, icon: <BadgeCheck size={18} /> },
+        { label: "Rejected Today", value: rejectedToday, icon: <XCircle size={18} /> },
+        { label: "Showing", value: shownCount, icon: <Filter size={18} /> },
       ]} />
 
-      <StepRail active={searchPerformed ? 2 : 1} steps={["Filters", "Results", "Review"]} />
+      <StaffRail active={searchPerformed ? 2 : 1} steps={["Filters", "Results", "Review"]} />
 
       {error ? <div className="form-message error">{error}</div> : null}
       {message ? <div className="form-message saved">{message}</div> : null}
@@ -372,8 +389,8 @@ export default function AccountRequestsView({ page }: { page: PageSpec }) {
         </div>
       ) : null}
 
-      <Panel
-        aside={<Chip label="Showing" value={`${shownCount} / ${shownTotal}`} tone="teal" />}
+      <StaffPanel
+        controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{shownCount} / {shownTotal}</span>}
         step="01"
         subtitle="A student Admission No starts with EF; a Family ID starts with FAM. Use any one filter or combine them."
         title="Filters"
@@ -407,14 +424,13 @@ export default function AccountRequestsView({ page }: { page: PageSpec }) {
         </div>
         </form>
         {searchPerformed && hasAppliedFilters ? <p className="account-requests-applied" role="status">Applied filter{Object.values(appliedFilters).filter(Boolean).length === 1 ? "" : "s"}: {appliedFilterSummary}</p> : null}
-      </Panel>
+      </StaffPanel>
 
-      <Panel
-        aside={<>
-          <Chip label={showParentAccounts ? "Accounts" : "Requests"} value={shownCount} tone="slate" />
-          {showParentAccounts ? <Link className={studentStyles.filterBtn} href="/parent-accounts/manage-accounts">Manage Accounts</Link> : null}
+      <StaffPanel
+        controls={<>
+          <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{shownCount} {showParentAccounts ? "Accounts" : "Requests"}</span>
+          {showParentAccounts ? <Link className={staffStyles.btn} href="/parent-accounts/manage-accounts">Manage Accounts</Link> : null}
         </>}
-        flush
         step="02"
         subtitle={showParentAccounts ? "Matching parent accounts in the selected campus. Account status is shown as stored." : "Grouped by status: Pending first. Click a row to review."}
         title={showParentAccounts ? "Parent Accounts" : "Account Requests"}
@@ -470,7 +486,7 @@ export default function AccountRequestsView({ page }: { page: PageSpec }) {
             </>
           )}
         </div>
-      </Panel>
+      </StaffPanel>
 
       {/* ---- Detail / Review Modal ---- */}
       {detail ? (

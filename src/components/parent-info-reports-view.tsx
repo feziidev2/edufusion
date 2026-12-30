@@ -19,14 +19,16 @@ import {
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
-  Chip,
-  MetricStrip,
-  Panel,
-  RosterRibbon,
-  StepRail,
-  StudentHero,
   studentStyles,
 } from "@/components/student-management-ui";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 import {
   COLUMNS,
   DEFAULT_COLUMNS,
@@ -242,7 +244,7 @@ export default function ParentInfoReportsView({ page }: { page: PageSpec }) {
       : { label: "Contact Gaps", value: totals?.contactGapCount ?? 0, detail: "Missing or invalid contact", tone: "orange" };
 
   return (
-    <section className={`${studentStyles.page} pinfo-print-report`}>
+    <section className={`${staffStyles.page} pinfo-print-report`}>
       <style media="print">{`
         body:has(.pinfo-print-report) .app-shell,
         body:has(.pinfo-print-report) .main-area,
@@ -283,29 +285,31 @@ export default function ParentInfoReportsView({ page }: { page: PageSpec }) {
           break-inside: avoid;
         }
       `}</style>
-      <StudentHero
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={() => { setResult(null); setExpanded(new Set()); }} type="button">
+          <button
+            className={`${staffStyles.btn} ${staffStyles.btnPrimary}`}
+            disabled={!result?.rows.length}
+            onClick={() => window.print()}
+            type="button"
+          >
+            <Printer size={15} />Print
+          </button>
+          <button className={staffStyles.btn} disabled={loading} onClick={() => { setResult(null); setExpanded(new Set()); }} type="button">
             <RefreshCw size={15} />Clear
           </button>
           <button
-            className={studentStyles.heroBtn}
+            className={staffStyles.heroLink}
             disabled={!options?.canExport || !result?.rows.length}
             onClick={() => void run("export")}
+            style={{ border: 0, cursor: (!options?.canExport || !result?.rows.length) ? "not-allowed" : "pointer", opacity: (!options?.canExport || !result?.rows.length) ? 0.55 : 1 }}
             title={options?.canExport ? "Export the current report as CSV" : `Export is restricted to ${options?.exportRole ?? "an admin"}`}
             type="button"
           >
             <Download size={15} />Export CSV
           </button>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={!result?.rows.length} onClick={() => window.print()} type="button">
-            <Printer size={15} />Print
-          </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={result ? `${result.rows.length} rows in ${REPORT_LABELS[result.report]}` : "No report generated yet"}
-          people={(result?.rows ?? []).slice(0, 7).map((row) => ({ name: String(row.parentName ?? row.fullName ?? row.familyId ?? "") }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
@@ -313,27 +317,26 @@ export default function ParentInfoReportsView({ page }: { page: PageSpec }) {
       {error ? <div className="form-message error">{error}</div> : null}
       {message ? <div className="form-message saved">{message}</div> : null}
 
-      <MetricStrip metrics={[
-        { label: "Accounts", value: totals?.accountCount ?? 0, detail: "Guardian logins in this report", tone: "teal", icon: <Users size={18} /> },
-        { label: "Students", value: totals?.studentCount ?? 0, detail: "Distinct children — shared logins count once", tone: "blue", icon: <UserRound size={18} /> },
-        { label: "Families", value: totals?.familyCount ?? 0, detail: "Family groups represented", tone: "violet", icon: <Link2 size={18} /> },
-        { label: focusTile.label, value: focusTile.value, detail: focusTile.detail, tone: focusTile.tone === "green" ? "green" : "amber", icon: <ShieldAlert size={18} /> },
+      <StaffChannel
+        icon={<ShieldAlert size={17} />}
+        tag={options?.canExport ? "Export Enabled" : "View Only"}
+        tagOn={Boolean(options?.canExport)}
+        title="Account & student counting policy"
+      >
+        Accounts and students are counted separately and never added together. A child whose father and mother both hold a login is <strong>one student</strong> and <strong>two accounts</strong>. Contact fields are {options ? MASK_LABEL[options.maskLevel].toLowerCase() : "masked"}.
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Accounts", value: totals?.accountCount ?? 0, icon: <Users size={18} /> },
+        { label: "Students", value: totals?.studentCount ?? 0, icon: <UserRound size={18} /> },
+        { label: "Families", value: totals?.familyCount ?? 0, icon: <Link2 size={18} /> },
+        { label: focusTile.label, value: focusTile.value, icon: <ShieldAlert size={18} /> },
       ]} />
 
-      <StepRail active={result ? 2 : 1} steps={["Filters", "Report", "Detail"]} />
+      <StaffRail active={result ? 2 : 1} steps={["Filters", "Report", "Detail"]} />
 
-      {/* The rule the whole screen rests on, stated once, in words. */}
-      <p className="pinfo-rule">
-        <ShieldAlert size={14} />
-        <span>
-          Accounts and students are counted separately and never added together. A child whose father and
-          mother both hold a login is <b>one student</b> and <b>two accounts</b> — that is why Students is a
-          distinct count and Links sits beside it. Contact fields are {options ? MASK_LABEL[options.maskLevel].toLowerCase() : "masked"}.
-        </span>
-      </p>
-
-      <Panel
-        aside={<Chip label="Scope" value={filters.campus || "All campuses"} tone="teal" />}
+      <StaffPanel
+        controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{filters.campus || "All campuses"}</span>}
         step="01"
         subtitle="Pick a report and narrow the school scope. Contact fields stay masked unless you have the right permission."
         title="Report filters"
@@ -387,20 +390,18 @@ export default function ParentInfoReportsView({ page }: { page: PageSpec }) {
             <Lock size={12} /> Export is restricted to <strong>{options.exportRole}</strong>. You can read the report but not save it to a file.
           </p>
         ) : null}
-      </Panel>
+      </StaffPanel>
 
       {result?.notice ? <p className="form-hint pinfo-notice"><AlertTriangle size={13} />{result.notice}</p> : null}
 
-      <Panel
-        aside={<>
-          <Chip label="Rows" value={result?.rows.length ?? 0} tone="slate" />
-          <button className={studentStyles.filterBtn} onClick={() => setPickerOpen(true)} type="button">
+      <StaffPanel
+        controls={<>
+          <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{result?.rows.length ?? 0} Rows</span>
+          <button className={staffStyles.btn} onClick={() => setPickerOpen(true)} type="button">
             <Check size={15} />Columns ({columns.length})
           </button>
         </>}
         className="pinfo-card"
-        headClassName="no-print"
-        flush
         step="02"
         subtitle={result
           ? `${result.totals.accountCount} account(s) · ${result.totals.studentCount} distinct student(s) · ${result.totals.linkCount} link(s) · ${result.totals.familyCount} family group(s) — accounts and students counted separately`
@@ -549,7 +550,7 @@ export default function ParentInfoReportsView({ page }: { page: PageSpec }) {
             </p>
           </div>
         )}
-      </Panel>
+      </StaffPanel>
 
       {pickerOpen ? (
         <div className="xml-modal-backdrop" onClick={() => setPickerOpen(false)}>

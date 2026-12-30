@@ -1,20 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   AlertTriangle,
   CalendarDays,
+  CalendarRange,
   CheckCircle2,
+  ChevronDown,
   Clock3,
   Download,
   Filter,
+  Fingerprint,
   Gauge,
+  GitCompareArrows,
   Printer,
   RefreshCw,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
+  Timer,
   Users,
-  X,
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
@@ -27,28 +33,7 @@ import {
   formatPercentage,
   type ReportKey,
 } from "@/lib/attendance-reports";
-
-/**
- * Attendance Reports (PRD module 13, reporting half).
- *
- * The screen answers six questions, each one a tab:
- *
- *   Daily Register      who was in, for which unit, with which status
- *   Monthly Percentage  counted units over eligible units, per person
- *   Late Arrivals       who came after the grace window
- *   Missing Punches     where a punch is missing - which is NOT an absence
- *   Staff Hours         worked hours, late minutes, overtime
- *   Source Conflicts    where two sources disagree about the same unit
- *
- * plus the two views the instruction keeps apart:
- *
- *   Finalized Attendance  settled records, which is what a percentage uses
- *   Raw Punches           device events, which is evidence and nothing more
- *
- * The policy banner is not decoration. A percentage without its treatment is
- * a number nobody can defend, so the rules that produced it are printed on
- * every report.
- */
+import styles from "./attendance-reports.module.css";
 
 type Row = Record<string, unknown>;
 
@@ -117,6 +102,56 @@ const daysAgoIso = (days: number) => {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
+
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function prettyDate(iso: string): string {
+  if (!iso) return "\u2014";
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day || month < 1 || month > 12) return iso;
+  return `${day} ${MONTHS_SHORT[month - 1]} ${year}`;
+}
+
+function rangeLabel(from: string, to: string): string {
+  if (!from && !to) return "All dates";
+  if (from && to && from === to) return prettyDate(from);
+  return `${prettyDate(from)} \u2013 ${prettyDate(to)}`;
+}
+
+function humanize(value: string): string {
+  const words = value.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+}
+
+function share(part: number, total: number): number | null {
+  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0) return null;
+  return Math.max(0, Math.min(100, Math.round((part / total) * 100)));
+}
+
+function numOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+type Tone = "teal" | "green" | "orange" | "red" | "purple" | "blue" | "gray";
+
+type Tile = {
+  label: string;
+  value: string;
+  detail: string;
+  icon: ReactNode;
+  tone: Tone;
+  bar?: number | null;
+};
+
+function percentTone(value: number | null): Tone {
+  if (value === null) return "gray";
+  if (value >= 90) return "green";
+  if (value >= 75) return "teal";
+  if (value >= 60) return "orange";
+  return "red";
+}
 
 const emptyFilters = (): Filters => ({
   from: daysAgoIso(30),
@@ -263,6 +298,27 @@ const COLUMNS: Record<ReportKey, Column[]> = {
   ],
 };
 
+const REPORT_META: Record<ReportKey, { icon: ReactNode; tone: Tone }> = {
+  register: { icon: <CalendarDays size={16} />, tone: "teal" },
+  percentage: { icon: <Gauge size={16} />, tone: "green" },
+  late: { icon: <Clock3 size={16} />, tone: "orange" },
+  missing: { icon: <ShieldAlert size={16} />, tone: "red" },
+  "staff-hours": { icon: <Timer size={16} />, tone: "blue" },
+  conflicts: { icon: <GitCompareArrows size={16} />, tone: "purple" },
+  finalized: { icon: <CheckCircle2 size={16} />, tone: "green" },
+  punches: { icon: <Fingerprint size={16} />, tone: "gray" },
+};
+
+const TONE_CLASS: Record<Tone, string> = {
+  teal: styles.toneTeal,
+  green: styles.toneGreen,
+  orange: styles.toneOrange,
+  red: styles.toneRed,
+  purple: styles.tonePurple,
+  blue: styles.toneBlue,
+  gray: styles.toneGray,
+};
+
 const csvCell = (value: string | number) => `"${String(value ?? "").replaceAll('"', '""')}"`;
 
 function downloadFile(filename: string, content: string) {
@@ -273,10 +329,10 @@ function downloadFile(filename: string, content: string) {
   URL.revokeObjectURL(link.href);
 }
 
-export default function AttendanceReportsView({ page }: { page: PageSpec }) {
+export default function AttendanceReportsView({ page, staffOnly = false }: { page: PageSpec; staffOnly?: boolean }) {
   const [report, setReport] = useState<ReportKey>("register");
-  const [filters, setFilters] = useState<Filters>(emptyFilters);
-  const [applied, setApplied] = useState<Filters>(emptyFilters());
+  const [filters, setFilters] = useState<Filters>(() => ({ ...emptyFilters(), personType: staffOnly ? "Staff" : "" }));
+  const [applied, setApplied] = useState<Filters>(() => ({ ...emptyFilters(), personType: staffOnly ? "Staff" : "" }));
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -291,7 +347,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
     params.set("from", applied.from);
     params.set("to", applied.to);
     if (applied.campus) params.set("campus", applied.campus);
-    if (applied.personType) params.set("personType", applied.personType);
+    if (staffOnly || applied.personType) params.set("personType", staffOnly ? "Staff" : applied.personType);
     if (applied.className) params.set("className", applied.className);
     if (applied.department) params.set("department", applied.department);
     if (applied.person) params.set("person", applied.person);
@@ -299,7 +355,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
     if (applied.source) params.set("source", applied.source);
     if (report === "register") params.set("date", applied.from);
     return params.toString();
-  }, [applied, report]);
+  }, [applied, report, staffOnly]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -349,7 +405,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
   };
 
   const resetFilters = () => {
-    const fresh = emptyFilters();
+    const fresh = { ...emptyFilters(), personType: staffOnly ? "Staff" : "" };
     setFilters(fresh);
     setApplied(fresh);
   };
@@ -417,136 +473,250 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
     }
   };
 
-  const tiles = useMemo(() => {
+  const tiles = useMemo<Tile[]>(() => {
     const t = (key: string) => Number(summary[key] ?? 0);
+    const overall = numOrNull(summary.overall);
     switch (report) {
-      case "percentage":
+      case "percentage": {
+        const eligible = t("eligibleUnits");
+        const counted = t("countedUnits");
+        const people = t("people");
         return [
-          { label: "People", value: String(t("people")), detail: "In the filtered window", tone: "blue", icon: Users },
-          { label: "Eligible units", value: String(t("eligibleUnits")), detail: "After policy treatment", tone: "purple", icon: CalendarDays },
-          { label: "Counted attended", value: String(t("countedUnits")), detail: "Policy counted units", tone: "green", icon: CheckCircle2 },
-          { label: "Overall", value: formatPercentage(Number(summary.overall ?? NaN)) === "-" ? "-" : formatPercentage(Number(summary.overall)), detail: "Counted over eligible", tone: "teal", icon: Gauge },
-          { label: "Below 75%", value: String(t("belowThreshold")), detail: "Needs attention", tone: "orange", icon: AlertTriangle },
-          { label: "Perfect", value: String(t("perfect")), detail: "100% in the window", tone: "green", icon: CheckCircle2 },
+          { label: "People", value: String(people), detail: "In the filtered window", icon: <Users size={18} />, tone: "teal" },
+          { label: "Eligible units", value: String(eligible), detail: "After policy treatment", icon: <CalendarDays size={18} />, tone: "blue" },
+          { label: "Counted attended", value: String(counted), detail: "Policy counted units", icon: <CheckCircle2 size={18} />, tone: "green", bar: share(counted, eligible) },
+          { label: "Overall", value: formatPercentage(overall), detail: "Counted over eligible", icon: <Gauge size={18} />, tone: percentTone(overall), bar: overall },
+          { label: "Below 75%", value: String(t("belowThreshold")), detail: "Needs attention", icon: <AlertTriangle size={18} />, tone: "orange", bar: share(t("belowThreshold"), people) },
+          { label: "Perfect", value: String(t("perfect")), detail: "100% in the window", icon: <CheckCircle2 size={18} />, tone: "green", bar: share(t("perfect"), people) },
         ];
-      case "late":
+      }
+      case "late": {
+        const lateArrivals = t("lateArrivals");
         return [
-          { label: "Late arrivals", value: String(t("lateArrivals")), detail: "After the grace window", tone: "orange", icon: Clock3 },
-          { label: "Total late time", value: formatMinutes(t("totalLateMinutes")), detail: "Sum of late minutes", tone: "red", icon: AlertTriangle },
-          { label: "Average late", value: `${t("averageLateMinutes")}m`, detail: "Per late arrival", tone: "blue", icon: Clock3 },
-          { label: "People", value: String(t("people")), detail: "With a late arrival", tone: "purple", icon: Users },
+          { label: "Late arrivals", value: String(lateArrivals), detail: "After the grace window", icon: <Clock3 size={18} />, tone: "orange" },
+          { label: "Total late time", value: formatMinutes(t("totalLateMinutes")), detail: "Sum of late minutes", icon: <AlertTriangle size={18} />, tone: "red" },
+          { label: "Average late", value: `${t("averageLateMinutes")}m`, detail: "Per late arrival", icon: <Clock3 size={18} />, tone: "orange" },
+          { label: "People", value: String(t("people")), detail: "With a late arrival", icon: <Users size={18} />, tone: "teal" },
         ];
-      case "missing":
+      }
+      case "missing": {
+        const total = t("missingPunches");
         return [
-          { label: "Missing punches", value: String(t("missingPunches")), detail: "Punch gaps", tone: "red", icon: ShieldAlert },
-          { label: "Missing checkout", value: String(t("checkouts")), detail: "Arrived, never left", tone: "orange", icon: Clock3 },
-          { label: "Missing check-in", value: String(t("checkins")), detail: "Left, never arrived", tone: "blue", icon: Clock3 },
-          { label: "People", value: String(t("people")), detail: "With a punch gap", tone: "purple", icon: Users },
+          { label: "Missing punches", value: String(total), detail: "Punch gaps", icon: <ShieldAlert size={18} />, tone: "orange" },
+          { label: "Missing checkout", value: String(t("checkouts")), detail: "Arrived, never left", icon: <Clock3 size={18} />, tone: "red", bar: share(t("checkouts"), total) },
+          { label: "Missing check-in", value: String(t("checkins")), detail: "Left, never arrived", icon: <Clock3 size={18} />, tone: "orange", bar: share(t("checkins"), total) },
+          { label: "People", value: String(t("people")), detail: "With a punch gap", icon: <Users size={18} />, tone: "teal" },
         ];
+      }
       case "staff-hours":
         return [
-          { label: "Staff", value: String(t("staff")), detail: "In the filtered window", tone: "blue", icon: Users },
-          { label: "Worked", value: formatHours(t("totalWorkedMinutes")), detail: "Net of break", tone: "green", icon: Clock3 },
-          { label: "Overtime", value: formatHours(t("totalOvertimeMinutes")), detail: "Over the full day", tone: "orange", icon: AlertTriangle },
-          { label: "Late minutes", value: String(t("totalLateMinutes")), detail: "Across all staff", tone: "red", icon: Clock3 },
-          { label: "Missing punches", value: String(t("missingPunches")), detail: "Not absences", tone: "purple", icon: ShieldAlert },
-          { label: "Overall", value: formatPercentage(Number(summary.overall ?? NaN)), detail: "Counted over eligible", tone: "teal", icon: Gauge },
+          { label: "Staff", value: String(t("staff")), detail: "In the filtered window", icon: <Users size={18} />, tone: "teal" },
+          { label: "Worked", value: formatHours(t("totalWorkedMinutes")), detail: "Net of break", icon: <Clock3 size={18} />, tone: "green" },
+          { label: "Overtime", value: formatHours(t("totalOvertimeMinutes")), detail: "Over the full day", icon: <AlertTriangle size={18} />, tone: "orange" },
+          { label: "Late minutes", value: String(t("totalLateMinutes")), detail: "Across all staff", icon: <Clock3 size={18} />, tone: "orange" },
+          { label: "Missing punches", value: String(t("missingPunches")), detail: "Not absences", icon: <ShieldAlert size={18} />, tone: "red" },
+          { label: "Overall", value: formatPercentage(overall), detail: "Counted over eligible", icon: <Gauge size={18} />, tone: percentTone(overall), bar: overall },
         ];
-      case "conflicts":
+      case "conflicts": {
+        const conflicts = t("conflicts");
         return [
-          { label: "Conflicts", value: String(t("conflicts")), detail: "Two sources disagree", tone: "red", icon: ShieldAlert },
-          { label: "Open", value: String(t("open")), detail: "Not resolved yet", tone: "orange", icon: AlertTriangle },
-          { label: "Resolved", value: String(t("resolved")), detail: "With a note", tone: "green", icon: CheckCircle2 },
-          { label: "People", value: String(t("people")), detail: "Affected", tone: "blue", icon: Users },
+          { label: "Conflicts", value: String(conflicts), detail: "Two sources disagree", icon: <ShieldAlert size={18} />, tone: "purple" },
+          { label: "Open", value: String(t("open")), detail: "Not resolved yet", icon: <AlertTriangle size={18} />, tone: "orange", bar: share(t("open"), conflicts) },
+          { label: "Resolved", value: String(t("resolved")), detail: "With a note", icon: <CheckCircle2 size={18} />, tone: "green", bar: share(t("resolved"), conflicts) },
+          { label: "People", value: String(t("people")), detail: "Affected", icon: <Users size={18} />, tone: "teal" },
         ];
-      case "punches":
+      }
+      case "punches": {
+        const punches = t("punches");
         return [
-          { label: "Raw punches", value: String(t("punches")), detail: "Device events", tone: "blue", icon: Clock3 },
-          { label: "Unmatched", value: String(t("unmatched")), detail: "No unit to attach to", tone: "red", icon: ShieldAlert },
-          { label: "Scheduled units", value: String(t("scheduledUnits")), detail: "In the window", tone: "purple", icon: CalendarDays },
-          { label: "People", value: String(t("people")), detail: "In the window", tone: "green", icon: Users },
+          { label: "Raw punches", value: String(punches), detail: "Device events", icon: <Clock3 size={18} />, tone: "teal" },
+          { label: "Unmatched", value: String(t("unmatched")), detail: "No unit to attach to", icon: <ShieldAlert size={18} />, tone: "orange", bar: share(t("unmatched"), punches) },
+          { label: "Scheduled units", value: String(t("scheduledUnits")), detail: "In the window", icon: <CalendarDays size={18} />, tone: "blue" },
+          { label: "People", value: String(t("people")), detail: "In the window", icon: <Users size={18} />, tone: "teal" },
         ];
-      case "finalized":
+      }
+      case "finalized": {
+        const scheduled = t("scheduledUnits");
         return [
-          { label: "Finalized records", value: String(t("finalised")), detail: "Settled attendance", tone: "green", icon: CheckCircle2 },
-          { label: "Scheduled units", value: String(t("scheduledUnits")), detail: "The denominator", tone: "blue", icon: CalendarDays },
-          { label: "People", value: String(t("people")), detail: "In the window", tone: "purple", icon: Users },
-          { label: "Raw punches", value: String(t("punches")), detail: "Kept apart", tone: "orange", icon: Clock3 },
+          { label: "Finalized records", value: String(t("finalised")), detail: "Settled attendance", icon: <CheckCircle2 size={18} />, tone: "green", bar: share(t("finalised"), scheduled) },
+          { label: "Scheduled units", value: String(scheduled), detail: "The denominator", icon: <CalendarDays size={18} />, tone: "blue" },
+          { label: "People", value: String(t("people")), detail: "In the window", icon: <Users size={18} />, tone: "teal" },
+          { label: "Raw punches", value: String(t("punches")), detail: "Kept apart", icon: <Clock3 size={18} />, tone: "gray" },
         ];
-      default:
+      }
+      default: {
+        const units = t("dayUnits") || t("scheduledUnits");
         return [
-          { label: "Units in the day", value: String(t("dayUnits") || t("scheduledUnits")), detail: "Scheduled for the register date", tone: "blue", icon: CalendarDays },
-          { label: "Present", value: String(t("present")), detail: "Counted as attended", tone: "green", icon: CheckCircle2 },
-          { label: "Absent", value: String(t("absent")), detail: "Counted as absent", tone: "red", icon: AlertTriangle },
-          { label: "Late", value: String(t("late")), detail: "After the grace window", tone: "orange", icon: Clock3 },
-          { label: "Leave", value: String(t("leave")), detail: "Approved leave", tone: "purple", icon: CalendarDays },
-          { label: "Unmarked", value: String(t("unmarked")), detail: "Not an absence", tone: "teal", icon: ShieldAlert },
+          { label: "Units in the day", value: String(units), detail: "Scheduled for the register date", icon: <CalendarDays size={18} />, tone: "blue" },
+          { label: "Present", value: String(t("present")), detail: "Counted as attended", icon: <CheckCircle2 size={18} />, tone: "green", bar: share(t("present"), units) },
+          { label: "Absent", value: String(t("absent")), detail: "Counted as absent", icon: <AlertTriangle size={18} />, tone: "red", bar: share(t("absent"), units) },
+          { label: "Late", value: String(t("late")), detail: "After the grace window", icon: <Clock3 size={18} />, tone: "orange", bar: share(t("late"), units) },
+          { label: "Leave", value: String(t("leave")), detail: "Approved leave", icon: <CalendarDays size={18} />, tone: "purple", bar: share(t("leave"), units) },
+          { label: "Unmarked", value: String(t("unmarked")), detail: "Not an absence", icon: <ShieldAlert size={18} />, tone: "gray", bar: share(t("unmarked"), units) },
         ];
+      }
     }
   }, [report, summary]);
 
   const columns = COLUMNS[report];
+  const reportIndex = Math.max(0, REPORT_TYPES.findIndex((entry) => entry.key === report));
+  const currentReport = REPORT_TYPES[reportIndex];
+  const currentMeta = REPORT_META[report];
 
   return (
-    <div className="ar-page">
-      <section className="page-head">
-        <div>
-          <p className="eyebrow">{page.module}</p>
-          <h1>Attendance Reports</h1>
-          <p>
+    <section className={`${styles.page} ${styles.reportsPage} attendance-reports-page`}>
+      {/* ---------------- masthead ---------------- */}
+      <header className={styles.masthead}>
+        <span className={styles.mastArt} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <div className={styles.mastCopy}>
+          <p className={styles.mastEyebrow}>
+            <Filter size={14} /> {page.module}
+          </p>
+          <h1>
+            {staffOnly ? "Staff Attendance" : "Attendance"} <span className={styles.mastAccent}>Reports</span>
+          </h1>
+          <p className={styles.mastSub}>
             Six reports over the same filtered window. Every percentage states the policy that produced it, and raw
             punches stay apart from finalized attendance.
           </p>
+          <div className={styles.mastChips}>
+            <span className={styles.mastChip}>
+              <CalendarRange size={13} /> {rangeLabel(applied.from, applied.to)}
+            </span>
+            <span className={styles.mastChip}>
+              <Search size={13} /> {REPORT_TYPES.length} report views
+            </span>
+            <span className={styles.mastChip}>
+              <CheckCircle2 size={13} />{" "}
+              {policies.length > 1 ? `${policies.length} policies in force` : "Policy-driven figures"}
+            </span>
+          </div>
         </div>
-        <div className="head-actions">
-          <button className="btn secondary" onClick={() => load()} type="button">
-            <RefreshCw size={15} />Refresh
+        <div className={styles.mastActions}>
+          <button
+            className={`${styles.mastBtn} ${styles.mastBtnGhost}`}
+            onClick={() => void load()}
+            type="button"
+          >
+            <RefreshCw size={14} /> Refresh
           </button>
-          <button className="btn secondary" disabled={!rows.length} onClick={exportCsv} type="button">
-            <Download size={15} />Export CSV
+          <button
+            className={`${styles.mastBtn} ${styles.mastBtnGhost}`}
+            disabled={!rows.length}
+            onClick={exportCsv}
+            type="button"
+          >
+            <Download size={14} /> Export CSV
           </button>
-          <button className="btn secondary" onClick={() => window.print()} type="button">
-            <Printer size={15} />Print
+          <button
+            className={`${styles.mastBtn} ${styles.mastBtnAccent}`}
+            onClick={() => window.print()}
+            type="button"
+          >
+            <Printer size={14} /> Print
           </button>
         </div>
-      </section>
+      </header>
+
+      {data?.note ? (
+        <div className={`${styles.notice} ${styles.noticeInfo}`} role="status"><ShieldAlert size={16} /> {data.note}</div>
+      ) : null}
 
       {error ? (
-        <div className="notice ar-notice-error">
-          <AlertTriangle size={16} />
-          {error}
-          <button className="ar-dismiss" onClick={() => setError("")} type="button">
-            <X size={14} />
-          </button>
-        </div>
+        <div className={`${styles.notice} ${styles.noticeBad}`} role="alert"><AlertTriangle size={16} /> {error} <button className={styles.noticeX} onClick={() => setError("")} type="button">×</button></div>
       ) : null}
       {message ? (
-        <div className="notice success">
-          <CheckCircle2 size={16} />
-          {message}
-        </div>
+        <div className={`${styles.notice} ${styles.noticeOk}`} role="status"><CheckCircle2 size={16} /> {message} <button className={styles.noticeX} onClick={() => setMessage("")} type="button">×</button></div>
       ) : null}
 
-      {/* ---------------- filters ---------------- */}
-      <section className="ar-filters">
-        <div className="ar-filters-head">
+      {/* ---------------- metrics ---------------- */}
+      <div className={`${styles.metricGrid} ${tiles.length === 6 ? styles.metricGridSix : ""}`}>
+        {tiles.map((tile, index) => (
+          <article
+            className={`${styles.metric} ${TONE_CLASS[tile.tone]}`}
+            key={tile.label}
+            style={{ "--i": index } as CSSProperties}
+          >
+            <div className={styles.metricTop}>
+              <span className={styles.metricIcon}>{tile.icon}</span>
+              <span className={styles.metricLabel}>{tile.label}</span>
+            </div>
+            <div className={styles.metricBody}>
+              <strong className={styles.metricValue}>{tile.value}</strong>
+              <span className={styles.metricDetail}>{tile.detail}</span>
+            </div>
+            {tile.bar !== undefined && tile.bar !== null ? (
+              <span className={styles.metricBar} aria-hidden="true">
+                <i style={{ width: `${tile.bar}%` }} />
+              </span>
+            ) : null}
+          </article>
+        ))}
+      </div>
+
+      {/* ---------------- report library ---------------- */}
+      <div className={styles.deckWrap}>
+        <div className={styles.deckHead}>
           <div>
+            <span className={styles.kicker}>Report library</span>
+            <h2>Choose a report</h2>
+          </div>
+          <span className={styles.deckCounter}>
+            <strong>{String(reportIndex + 1).padStart(2, "0")}</strong> / {String(REPORT_TYPES.length).padStart(2, "0")}
+          </span>
+        </div>
+        <nav aria-label="Attendance report">
+          <ol className={styles.deck}>
+            {REPORT_TYPES.map((entry, index) => {
+              const meta = REPORT_META[entry.key];
+              const active = index === reportIndex;
+              return (
+                <li key={entry.key}>
+                  <button
+                    aria-current={active ? "true" : undefined}
+                    className={`${styles.deckBtn} ${active ? styles.deckActive : ""} ${TONE_CLASS[meta.tone]}`}
+                    onClick={() => setReport(entry.key)}
+                    style={{ "--i": index } as CSSProperties}
+                    type="button"
+                  >
+                    <span className={styles.deckTop}>
+                      <span className={styles.deckIcon}>{meta.icon}</span>
+                      <span className={styles.deckNum}>{String(index + 1).padStart(2, "0")}</span>
+                    </span>
+                    <span className={styles.deckLabel}>{entry.label}</span>
+                    <span className={styles.deckHint}>{entry.hint}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      </div>
+
+      {/* ---------------- filters ---------------- */}
+      <section className={`${styles.panel} ${styles.filterPanel}`}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelTitle}>
             <h2>
-              <Filter size={16} />Report filters
+              <span className={styles.titleIcon}><SlidersHorizontal size={15} /></span>
+              Report filters
             </h2>
             <p>Date range, campus, class or department, person, status and source. Filters apply to every tab.</p>
           </div>
-          <div className="ar-filter-actions">
-            <button className="btn secondary" onClick={resetFilters} type="button">
+          <div className={styles.panelControls}>
+            <button className={`${styles.btn} ${styles.btnGhost}`} onClick={resetFilters} type="button">
               Reset
             </button>
-            <button className="btn primary" onClick={applyFilters} type="button">
-              <Search size={15} />Apply filters
+            <button className={`${styles.btn} ${styles.btnAccent}`} onClick={applyFilters} type="button">
+              <Search size={14} /> Apply filters
             </button>
           </div>
         </div>
-
-        <div className="ar-filter-grid">
+        <div className={styles.filterGrid}>
           <label>
             From
             <input type="date" value={filters.from} onChange={(e) => setFilter("from", e.target.value)} />
@@ -560,9 +730,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
             <select value={filters.campus} onChange={(e) => setFilter("campus", e.target.value)}>
               <option value="">All campuses</option>
               {(options?.campuses ?? []).map((campus) => (
-                <option key={campus} value={campus}>
-                  {campus}
-                </option>
+                <option key={campus} value={campus}>{campus}</option>
               ))}
             </select>
           </label>
@@ -570,6 +738,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
             Person type
             <select
               value={filters.personType}
+              disabled={staffOnly}
               onChange={(e) => {
                 setFilter("personType", e.target.value);
                 setFilter("className", "");
@@ -590,9 +759,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
             >
               <option value="">All classes</option>
               {(options?.classes ?? []).map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
+                <option key={name} value={name}>{name}</option>
               ))}
             </select>
           </label>
@@ -605,9 +772,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
             >
               <option value="">All departments</option>
               {(options?.departments ?? []).map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
+                <option key={name} value={name}>{name}</option>
               ))}
             </select>
           </label>
@@ -627,9 +792,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
             <select value={filters.status} onChange={(e) => setFilter("status", e.target.value)}>
               <option value="">All statuses</option>
               {(options?.statuses ?? []).map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
+                <option key={status} value={status}>{status}</option>
               ))}
             </select>
           </label>
@@ -638,97 +801,28 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
             <select value={filters.source} onChange={(e) => setFilter("source", e.target.value)}>
               <option value="">All sources</option>
               {(options?.sources ?? []).map((source) => (
-                <option key={source} value={source}>
-                  {source}
-                </option>
+                <option key={source} value={source}>{source}</option>
               ))}
             </select>
           </label>
         </div>
         {filters.personType === "Staff" ? (
-          <p className="ar-hint">Staff are grouped by department. Class is not applied to staff.</p>
+          <p className={styles.hint}>Staff are grouped by department. Class is not applied to staff.</p>
         ) : filters.personType === "Student" ? (
-          <p className="ar-hint">Students are grouped by class. Department is not applied to students.</p>
+          <p className={styles.hint}>Students are grouped by class. Department is not applied to students.</p>
         ) : null}
       </section>
 
-      {/* ---------------- policy ---------------- */}
-      {policies.length ? (
-        <section className="ar-policy">
-          <div className="ar-policy-head">
-            <div>
-              <h2>How these numbers are produced</h2>
-              <p>
-                {policies.length > 1
-                  ? `${policies.length} policies are in force in this window. Each one is printed below.`
-                  : "The rule that produced every figure in this report."}
-              </p>
-            </div>
-            <span className="ar-policy-badge">Policy</span>
-          </div>
-          {policies.map((entry) => (
-            <div className="ar-policy-group" key={`${entry.personType}-${entry.id}`}>
-              <h3>
-                {entry.name}
-                <span>
-                  {entry.personType} &middot; {entry.scopeKind === "Global" ? "all campuses" : `${entry.scopeKind}: ${entry.scopeValue}`}
-                </span>
-              </h3>
-              <ul>
-                {entry.statements.map((statement) => (
-                  <li key={statement}>{statement}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-      ) : null}
-
-      {/* ---------------- metrics ---------------- */}
-      <section className="metric-grid ar-metrics">
-        {tiles.map((tile) => {
-          const Icon = tile.icon;
-          return (
-            <article className={`metric tone-${tile.tone}`} key={tile.label}>
-              <div className="metric-icon">
-                <Icon size={18} />
-              </div>
-              <span>{tile.label}</span>
-              <strong>{tile.value}</strong>
-              <small>{tile.detail}</small>
-            </article>
-          );
-        })}
-      </section>
-
-      {/* ---------------- tabs ---------------- */}
-      <div className="tabs ar-tabs" role="tablist" aria-label="Attendance report">
-        {REPORT_TYPES.map((entry) => (
-          <button
-            className={report === entry.key ? "active" : ""}
-            key={entry.key}
-            onClick={() => setReport(entry.key)}
-            title={entry.hint}
-            type="button"
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
-
-      {data?.note ? (
-        <div className="notice ar-notice-info">
-          <ShieldAlert size={16} />
-          {data.note}
-        </div>
-      ) : null}
-
-      <section className="records-table-card">
-        <div className="ar-table-head">
-          <div>
-            <h2>{REPORT_TYPES.find((entry) => entry.key === report)?.label}</h2>
+      {/* ---------------- report table ---------------- */}
+      <section className={styles.panel}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelTitle}>
+            <h2>
+              <span className={styles.titleIcon}>{currentMeta.icon}</span>
+              {currentReport?.label ?? "Report"}
+            </h2>
             <p>
-              {REPORT_TYPES.find((entry) => entry.key === report)?.hint}
+              {currentReport?.hint}
               {report === "register" ? (
                 <>
                   {" "}
@@ -737,19 +831,20 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
               ) : null}
             </p>
           </div>
-          <div className="ar-table-meta">
+          <div className={styles.panelMeta}>
             {loading ? <span>Loading…</span> : <span>{rows.length} row(s)</span>}
             {data?.generatedAt ? <span>Generated {data.generatedAt}</span> : null}
+            {data?.actor ? <span>By {data.actor}</span> : null}
           </div>
         </div>
 
         {rows.length ? (
-          <div className="table-wrap">
-            <table className="ar-table">
+          <div className={styles.tableWrap}>
+            <table className={styles.arTable}>
               <thead>
                 <tr>
                   {columns.map((column) => (
-                    <th key={column.key} className={column.align === "right" ? "ar-right" : ""}>
+                    <th key={column.key} className={column.align === "right" ? styles.arRight : ""}>
                       {column.label}
                     </th>
                   ))}
@@ -761,7 +856,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
                   <tr key={`${str(row, "unitId")}-${str(row, "date")}-${str(row, "person")}-${index}`}>
                     {columns.map((column) => {
                       const value = column.text ? column.text(row) : str(row, column.key);
-                      const toneClass =
+                      const chipClass =
                         column.key === "status" || column.key === "finalStatus"
                           ? `ar-chip ar-${STATUS_TONE[value] ?? "gray"}`
                           : column.key === "source" || column.key === "finalSource" || column.key === "conflictSource"
@@ -774,9 +869,9 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
                       return (
                         <td
                           key={column.key}
-                          className={`${column.align === "right" ? "ar-right" : ""} ${toneClass}`.trim()}
+                          className={column.align === "right" ? styles.arRight : undefined}
                         >
-                          {value || "-"}
+                          {!value ? "-" : chipClass ? <span className={chipClass}>{value}</span> : value}
                         </td>
                       );
                     })}
@@ -784,7 +879,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
                       <td>
                         {str(row, "resolution") === "Open" ? (
                           <button
-                            className="btn secondary ar-resolve"
+                            className={`${styles.btn} ${styles.btnGhost} ${styles.btnSm}`}
                             onClick={() => {
                               setConflict(row);
                               setNote("");
@@ -794,7 +889,7 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
                             Resolve
                           </button>
                         ) : (
-                          <span className="ar-resolved-note">{str(row, "resolutionNote") || "Resolved"}</span>
+                          <span style={{ fontSize: 11, color: "#0b5c31", fontWeight: 800 }}>{str(row, "resolutionNote") || "Resolved"}</span>
                         )}
                       </td>
                     ) : null}
@@ -804,18 +899,68 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
             </table>
           </div>
         ) : (
-          <div className="empty-state">
-            {loading ? "Loading the report…" : "No rows for these filters. Widen the date range or clear a filter."}
+          <div className={styles.emptyState}>
+            <span className={styles.emptyIcon}>
+              {loading ? <RefreshCw size={20} /> : <Search size={20} />}
+            </span>
+            <strong>{loading ? "Loading the report…" : "No rows in this window"}</strong>
+            {!loading ? (
+              <span className={styles.emptyHint}>Widen the date range or clear a filter to bring records back.</span>
+            ) : null}
           </div>
         )}
       </section>
 
-      {/* ---------------- resolve conflict ---------------- */}
+      {/* ---------------- policy board ---------------- */}
+      {policies.length ? (
+        <details className={`${styles.panel} ${styles.policyPanel}`} open>
+          <summary className={styles.policySummary}>
+            <div className={styles.policySummaryText}>
+              <span className={styles.sectionBadge}>Policy</span>
+              <h2>How these numbers are produced</h2>
+              <p>
+                {policies.length > 1
+                  ? `${policies.length} policies are in force in this window. Each one is printed below.`
+                  : "The rule that produced every figure in this report."}
+              </p>
+            </div>
+            <span className={styles.policyChevron} aria-hidden="true"><ChevronDown size={18} /></span>
+          </summary>
+          <div className={styles.policyBody}>
+            {policies.map((entry) => (
+              <div className={styles.policyGroup} key={`${entry.personType}-${entry.id}`}>
+                <h3>
+                  {entry.name}
+                  <span>
+                    {entry.personType} &middot; {entry.scopeKind === "Global" ? "all campuses" : `${entry.scopeKind}: ${entry.scopeValue}`}
+                  </span>
+                </h3>
+                <dl className={styles.policyFacts}>
+                  <div><dt>Late grace</dt><dd>{entry.lateGraceMinutes} min</dd></div>
+                  <div><dt>Full day</dt><dd>{formatMinutes(entry.fullDayMinutes)}</dd></div>
+                  <div><dt>Break</dt><dd>{formatMinutes(entry.breakMinutes)}</dd></div>
+                  <div><dt>Leave</dt><dd>{humanize(entry.leaveTreatment)}</dd></div>
+                  <div><dt>Half day</dt><dd>{humanize(entry.halfDayTreatment)}</dd></div>
+                  <div><dt>Field duty</dt><dd>{humanize(entry.fieldDutyTreatment)}</dd></div>
+                  <div><dt>Unmarked</dt><dd>{humanize(entry.unmarkedTreatment)}</dd></div>
+                </dl>
+                <ul className={styles.policyStatements}>
+                  {entry.statements.map((statement) => (
+                    <li key={statement}>{statement}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      {/* ---------------- resolve conflict modal ---------------- */}
       {conflict ? (
-        <div className="ar-modal-backdrop" role="presentation">
-          <div className="ar-modal" role="dialog" aria-modal="true" aria-label="Resolve source conflict">
+        <div className={styles.modalBackdrop} role="presentation">
+          <div className={styles.modal} role="dialog" aria-modal="true" aria-label="Resolve source conflict">
             <h2>Resolve source conflict</h2>
-            <p className="ar-conflict-line">
+            <p className={styles.conflictLine}>
               {str(conflict, "date")} &middot; {str(conflict, "person")} &middot; {str(conflict, "unit")} &mdash;{" "}
               {str(conflict, "finalSource")} says <strong>{str(conflict, "finalStatus")}</strong>,{" "}
               {str(conflict, "conflictSource")} says <strong>{str(conflict, "conflictStatus")}</strong>.
@@ -829,17 +974,17 @@ export default function AttendanceReportsView({ page }: { page: PageSpec }) {
                 placeholder="Why the finalized record is correct. Kept in the audit trail."
               />
             </label>
-            <div className="ar-modal-actions">
-              <button className="btn secondary" onClick={() => setConflict(null)} type="button">
+            <div className={styles.modalActions}>
+              <button className={`${styles.btn} ${styles.btnGhost}`} onClick={() => setConflict(null)} type="button">
                 Cancel
               </button>
-              <button className="btn primary" disabled={saving} onClick={resolveConflict} type="button">
+              <button className={`${styles.btn} ${styles.btnAccent}`} disabled={saving} onClick={resolveConflict} type="button">
                 {saving ? "Saving…" : "Mark as resolved"}
               </button>
             </div>
           </div>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

@@ -126,7 +126,7 @@ function applicationWhere(filters: ReportFilters, scopeSql: string, scopeValues:
 const num = (value: unknown) => Number(value ?? 0);
 const day = (value: number | null) => (value == null ? null : Math.round(value * 10) / 10);
 
-/** GET /api/admission-reports â€” filter options for the report screen. */
+/** GET /api/admission-reports — filter options for the report screen. */
 export async function GET() {
   if (!(await getSessionUser())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -284,7 +284,7 @@ export async function POST(request: Request) {
         view,
         total: num(totals?.[0]?.n),
         stages: rows.map((r) => ({ status: r.class_name || "Unassigned", count: num(r.n) })),
-        note: "Applications whose student is Active â€” these are admissions, not the inquiry conversion denominator.",
+        note: "Applications whose student is Active — these are admissions, not the inquiry conversion denominator.",
       });
     }
 
@@ -332,11 +332,11 @@ export async function POST(request: Request) {
           inProgress: num(r.in_progress),
           closed: num(r.closed),
         })),
-        note: "Split by application source. Admission outcomes per source â€” not part of the inquiry conversion rate.",
+        note: "Split by application source. Admission outcomes per source — not part of the inquiry conversion rate.",
       });
     }
 
-    // conversion-time â€” timing is measured on the inquiry cohort only.
+    // conversion-time — timing is measured on the inquiry cohort only.
     const convertedClause = where(inq, ["i.status = 'Converted'", "i.converted_at IS NOT NULL"]);
     const rows = q(await conn.query(
       `SELECT i.source,

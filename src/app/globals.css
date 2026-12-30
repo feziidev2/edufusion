@@ -17756,6 +17756,10 @@ progress {
   line-height: 1.35;
 }
 
+.students-list-table .students-list-row .students-list-name strong {
+  text-transform: capitalize;
+}
+
 .students-list-table .students-list-row small {
   color: var(--muted);
   font-size: 11px;

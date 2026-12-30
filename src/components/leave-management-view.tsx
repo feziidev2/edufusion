@@ -35,8 +35,8 @@ const emptyForm = {
   dayPart: "Full Day", fromDate: "", toDate: "", reason: "",
 };
 
-async function call<T>(init?: RequestInit): Promise<T> {
-  const response = await fetch(endpoint, { cache: "no-store", ...init });
+async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, { cache: "no-store", ...init });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) throw new Error(data?.error || "The request could not be completed.");
   return data as T;
@@ -45,12 +45,13 @@ async function call<T>(init?: RequestInit): Promise<T> {
 const dayCount = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
 const formatDate = (value: string) => new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
-export default function LeaveManagementView({ page }: { page: PageSpec }) {
+export default function LeaveManagementView({ page, staffOnly = false }: { page: PageSpec; staffOnly?: boolean }) {
+  const requestEndpoint = staffOnly ? `${endpoint}?applicantType=Staff` : endpoint;
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>("All");
+  const [tab, setTab] = useState<Tab>(staffOnly ? "Pending" : "All");
   const [search, setSearch] = useState("");
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState({ ...emptyForm, applicantType: staffOnly ? "Staff" : "Student" });
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rejectId, setRejectId] = useState<number | null>(null);
@@ -60,7 +61,7 @@ export default function LeaveManagementView({ page }: { page: PageSpec }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const overview = await call<Overview>();
+      const overview = await call<Overview>(requestEndpoint);
       setData(overview);
       setForm((current) => ({ ...current, campus: current.campus || overview.campuses[0] || "" }));
     } catch (error) {
@@ -68,7 +69,7 @@ export default function LeaveManagementView({ page }: { page: PageSpec }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [requestEndpoint]);
 
   useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load]);
 
@@ -86,7 +87,7 @@ export default function LeaveManagementView({ page }: { page: PageSpec }) {
     setBusyId(id ?? null);
     setNotice(null);
     try {
-      await call({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      await call(requestEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       setNotice({ tone: "ok", text: successText });
       await load();
       return true;
@@ -102,7 +103,7 @@ export default function LeaveManagementView({ page }: { page: PageSpec }) {
     event.preventDefault();
     setSaving(true);
     const ok = await run({ action: "create", ...form }, "Leave application submitted for approval.");
-    if (ok) setForm((current) => ({ ...emptyForm, campus: current.campus }));
+    if (ok) setForm((current) => ({ ...emptyForm, applicantType: staffOnly ? "Staff" : "Student", campus: current.campus }));
     setSaving(false);
   };
 
@@ -117,8 +118,8 @@ export default function LeaveManagementView({ page }: { page: PageSpec }) {
       <section className={styles.hero}>
         <div className={styles.heroText}>
           <p className={styles.eyebrow}><CalendarDays size={14} /> {page.module || "Leave Management"}</p>
-          <h1>Leave applications</h1>
-          <p>Apply for student, parent or staff leave, review overlapping requests, and keep an approved record for attendance and payroll.</p>
+          <h1>{staffOnly ? "Staff Leave Approval" : "Leave applications"}</h1>
+          <p>{staffOnly ? "Review staff leave applications, record approval decisions and inspect the decision history." : "Apply for student, parent or staff leave, review overlapping requests, and keep an approved record for attendance and payroll."}</p>
           <div className={styles.heroActions}>
             <button type="button" className={styles.heroBtnPrimary} onClick={load} disabled={loading}>
               <RefreshCw size={14} className={loading ? styles.spin : undefined} /> Refresh
@@ -230,7 +231,7 @@ export default function LeaveManagementView({ page }: { page: PageSpec }) {
           </header>
           <form className={styles.form} onSubmit={submit}>
             <label><span>Applicant type *</span>
-              <select value={form.applicantType} onChange={set("applicantType")}><option>Student</option><option>Parent</option><option>Staff</option></select>
+              <select value={form.applicantType} onChange={set("applicantType")} disabled={staffOnly}>{!staffOnly && <><option>Student</option><option>Parent</option></>}<option>Staff</option></select>
             </label>
             <label><span>Applicant name *</span><input required value={form.applicantName} onChange={set("applicantName")} placeholder="Full name" maxLength={160} /></label>
             <label><span>ID / admission no.</span><input value={form.applicantRef} onChange={set("applicantRef")} placeholder="Optional" maxLength={60} /></label>

@@ -6,6 +6,7 @@ import { mkdir, readFile, stat, writeFile } from "fs/promises";
 import path from "path";
 import { db, query as dbQuery } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getCampusAccess } from "@/lib/campus-access";
 import { text } from "@/lib/fee-rules";
 import { applyExcelBackup, applySqlBackup, buildExcelBackup, writeSqlDump } from "@/lib/db-backup-core";
 import { looksLikeSqlDump, splitSqlStatements } from "@/lib/db-backup-sql";
@@ -83,6 +84,9 @@ function shortReason(err: unknown) {
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await getCampusAccess(user)).isMainAdmin) {
+    return NextResponse.json({ error: "Only the main administrator can manage database backups." }, { status: 403 });
+  }
   try {
     const url = new URL(request.url);
     const downloadId = url.searchParams.get("download");
@@ -173,6 +177,9 @@ async function download(id: number, format: BackupFormat, role: string) {
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await getCampusAccess(user)).isMainAdmin) {
+    return NextResponse.json({ error: "Only the main administrator can manage database backups." }, { status: 403 });
+  }
   const actor = user.name || user.email || "office";
   const isAdmin = String(user.role || "").toLowerCase() === "admin";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import QRCode from "qrcode";
 import bwipjs from "bwip-js/browser";
 import {
@@ -9,6 +9,7 @@ import {
   BadgeCheck,
   Building2,
   CalendarRange,
+  CheckCircle2,
   Download,
   History,
   IdCard,
@@ -17,12 +18,14 @@ import {
   Save,
   Search,
   ShieldOff,
+  SlidersHorizontal,
   Users,
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import { defaultCardDesign, type CardDesignLayout } from "@/lib/student-card-design";
 import { cardHtmlTemplate, parseCardDesignHtml, serializeCardDesignHtml } from "@/lib/student-card-design-html";
 import { CardDesignEditor, CustomCardCanvas, type SavedCardDesign } from "@/components/student-card-designer";
+import styles from "./staff-id-cards.module.css";
 
 const barcodeImage = (code: string) => `data:image/svg+xml,${encodeURIComponent(bwipjs.toSVG({ bcid: "code128", text: code, scale: 2, height: 9, includetext: false, paddingwidth: 6, paddingheight: 3 }))}`;
 
@@ -87,6 +90,20 @@ async function getPayload() {
 
 const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "EF";
+
+const STATUS_TONE: Record<string, string> = {
+  active: styles.chipActive,
+  probation: styles.chipWarn,
+  "on-leave": styles.chipBlue,
+};
+
+const statusClass = (status: string) =>
+  `${styles.statusChip} ${STATUS_TONE[status.toLowerCase().replace(/\s+/g, "-")] || styles.chipMuted}`;
+
+function splitStamp(value: string) {
+  const parts = String(value || "").trim().split(/\s+/);
+  return { date: parts[0] || value || "—", time: parts.slice(1).join(" ") };
+}
 
 function StaffCard({ member, settings, qrDataUrl, barcodeDataUrl }: {
   member: StaffMember;
@@ -212,8 +229,12 @@ export default function StaffIdCardsView({ page }: { page: PageSpec }) {
     setSettings((current) => ({ ...current, layout: design && design.layout.canvasHeight > design.layout.canvasWidth ? "A4 - 6 cards" : "A4 - 8 cards" }));
     setDesignDirty(false); setDesignError("");
   };
-  const sendDesignImage = async (file: File) => {
+  const sendDesignImage = async (
+    file: File,
+    campus = designCampus || (filters.campus !== "All" ? filters.campus : campuses[0] || ""),
+  ) => {
     const form = new FormData(); form.append("image", file);
+    if (campus) form.append("campus", campus);
     const response = await fetch("/api/student-id-card-designs", { method: "POST", body: form });
     const payload = await response.json() as { asset?: { id: string }; error?: string };
     if (!response.ok || !payload.asset) throw new Error(payload.error || "Image upload failed.");
@@ -232,10 +253,10 @@ export default function StaffIdCardsView({ page }: { page: PageSpec }) {
     setDesignBusy(true); setDesignError(""); setNotice("");
     try {
       const imported = await parseCardDesignHtml(file, await file.text());
-      const front = imported.background ? await sendDesignImage(imported.background) : null;
-      const back = imported.backBackground ? await sendDesignImage(imported.backBackground) : null;
       const campus = campuses.includes(imported.campus) ? imported.campus : filters.campus !== "All" && campuses.includes(filters.campus) ? filters.campus : campuses[0] || "";
       if (!campus) throw new Error("Create an active campus before importing a design.");
+      const front = imported.background ? await sendDesignImage(imported.background, campus) : null;
+      const back = imported.backBackground ? await sendDesignImage(imported.backBackground, campus) : null;
       setDesignId(""); setDesignName(imported.name); setDesignCampus(campus); setDesignLayout(imported.layout);
       setFrontAssetId(front); setBackAssetId(back); setDesignDirty(true);
       setSettings((current) => ({ ...current, layout: imported.layout.canvasHeight > imported.layout.canvasWidth ? "A4 - 6 cards" : "A4 - 8 cards" }));
@@ -344,6 +365,9 @@ export default function StaffIdCardsView({ page }: { page: PageSpec }) {
   const chosen = data.staff.filter((member) => selected.includes(member.id));
   const warnings = chosen.filter((member) => !member.photo);
   const activeSelected = chosen.filter((member) => Boolean(member.activeCard));
+  const allVisibleSelected = visible.length > 0 && visible.every((member) => selected.includes(member.id));
+  const activeStaffCount = data.staff.filter((member) => member.activeCard).length;
+  const step = selected.length ? 2 : 1;
 
   const toggle = (id: number) =>
     setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
@@ -388,102 +412,511 @@ export default function StaffIdCardsView({ page }: { page: PageSpec }) {
 
   const selectVisible = () => {
     const visibleIds = visible.map((member) => member.id);
-    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
-    setSelected((current) => allSelected
+    setSelected((current) => allVisibleSelected
       ? current.filter((id) => !visibleIds.includes(id))
       : [...new Set([...current, ...visibleIds])]);
   };
 
+  const metricTiles: {
+    label: string;
+    value: number;
+    detail: string;
+    icon: ReactNode;
+    tone: string;
+    bar: number;
+  }[] = [
+    {
+      label: "Staff Records",
+      value: data.staff.length,
+      detail: activeStaffCount ? `${activeStaffCount} with an active card` : "Across assigned campuses",
+      icon: <Users size={17} />,
+      tone: styles.toneTeal,
+      bar: data.staff.length ? (activeStaffCount / data.staff.length) * 100 : 0,
+    },
+    {
+      label: "Selected",
+      value: selected.length,
+      detail: selected.length ? "Ready for card preview" : "Pick staff from the directory",
+      icon: <IdCard size={17} />,
+      tone: styles.toneGreen,
+      bar: visible.length ? Math.min(100, (selected.length / visible.length) * 100) : 0,
+    },
+    {
+      label: "Photo Warnings",
+      value: warnings.length,
+      detail: warnings.length ? "Selected cards without a photo" : "All selected cards have photos",
+      icon: <AlertTriangle size={17} />,
+      tone: styles.toneOrange,
+      bar: selected.length ? (warnings.length / selected.length) * 100 : 0,
+    },
+    {
+      label: "Print Batches",
+      value: data.history.length,
+      detail: "Audit history retained",
+      icon: <History size={17} />,
+      tone: styles.tonePurple,
+      bar: data.history.length ? 100 : 0,
+    },
+  ];
+
+  const saveHint = setupLoading
+    ? "Loading saved setup…"
+    : settings.template === "Custom" && (!designId || designDirty)
+      ? "Save the custom design first."
+      : setupDirty
+        ? "Changes to this setup are not saved yet."
+        : "Setup saved for your account.";
+
   return (
-    <section className="promotion-page staff-cards-page">
-      <section className="page-head">
-        <div><p className="eyebrow">{page.module}</p><h1>{page.title}</h1><p>Choose staff, confirm identity details and validity, then print secure cards.</p></div>
-        <div className="head-actions no-print">
-          <button className="btn secondary danger-action" disabled={!activeSelected.length} onClick={() => void issue("Print", true)}><ShieldOff size={15} />Reissue Lost Card</button>
-          <button className="btn secondary" disabled={!selected.length} onClick={() => void issue("PDF")}><Download size={15} />Generate PDF</button>
-          <button className="btn primary" disabled={!selected.length} onClick={() => void issue("Print")}><Printer size={15} />Issue &amp; Print</button>
+    <section className={`${styles.page} staff-cards-page`}>
+      {/* ---------------- masthead ---------------- */}
+      <header className={`${styles.masthead} no-print`}>
+        <span className={styles.mastArt} aria-hidden="true">
+          <i /><i /><i />
+          <span className={styles.mastCard}>
+            <span className={styles.mastCardTag}><IdCard size={11} /> STAFF</span>
+            <span className={styles.mastCardBody}>
+              <i className={styles.mastCardAvatar}>ID</i>
+              <span><b /><b /><b /></span>
+            </span>
+          </span>
+        </span>
+        <div className={styles.mastCopy}>
+          <p className={styles.mastEyebrow}><IdCard size={14} /> {page.module}</p>
+          <h1>Print Staff <span className={styles.mastAccent}>ID Cards</span></h1>
+          <p className={styles.mastSub}>
+            {page.subtitle || "Choose staff, confirm identity details and validity, then print secure cards with unique QR and barcode attendance codes."}
+          </p>
+          <div className={styles.mastChips}>
+            <span className={styles.mastChip}><Users size={13} /> {data.staff.length} staff on record</span>
+            <span className={styles.mastChip}><CalendarRange size={13} /> Valid until {settings.validUntil}</span>
+            <span className={styles.mastChip}><BadgeCheck size={13} /> {settings.template} template</span>
+          </div>
         </div>
+        <div className={styles.mastActions}>
+          <button
+            className={`${styles.mastBtn} ${styles.mastBtnDanger}`}
+            disabled={!activeSelected.length}
+            onClick={() => void issue("Print", true)}
+            title="Disable existing barcodes for the selected staff and reissue new cards"
+            type="button"
+          >
+            <ShieldOff size={15} />Reissue Lost Card
+          </button>
+          <button
+            className={`${styles.mastBtn} ${styles.mastBtnGhost}`}
+            disabled={!selected.length}
+            onClick={() => void issue("PDF")}
+            title="Generate a PDF batch and save it in the issue history"
+            type="button"
+          >
+            <Download size={15} />Generate PDF
+          </button>
+          <button
+            className={`${styles.mastBtn} ${styles.mastBtnAccent}`}
+            disabled={!selected.length}
+            onClick={() => void issue("Print")}
+            title="Issue cards, activate scan codes and open the print dialog"
+            type="button"
+          >
+            <Printer size={15} />Issue &amp; Print
+          </button>
+        </div>
+      </header>
+
+      {/* ---------------- metric tiles ---------------- */}
+      <section className={`${styles.metrics} no-print`} aria-label="Staff ID card summary">
+        {metricTiles.map((tile, index) => (
+          <article className={`${styles.metric} ${tile.tone}`} key={tile.label} style={{ "--i": index } as CSSProperties}>
+            <div className={styles.metricTop}>
+              <span className={styles.metricIcon}>{tile.icon}</span>
+              <span className={styles.metricLabel}>{tile.label}</span>
+            </div>
+            <div className={styles.metricBody}>
+              <strong>{tile.value}</strong>
+              <span>{tile.detail}</span>
+            </div>
+            <span className={styles.metricBar} aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, tile.bar))}%` }} /></span>
+          </article>
+        ))}
       </section>
 
-      <section className="metric-grid staff-card-metrics no-print">
-        <article className="metric tone-blue"><Users size={18} /><span>Staff Records</span><strong>{data.staff.length}</strong><small>Across assigned campuses</small></article>
-        <article className="metric tone-green"><IdCard size={18} /><span>Selected</span><strong>{selected.length}</strong><small>Ready for preview</small></article>
-        <article className="metric tone-orange"><AlertTriangle size={18} /><span>Photo Warnings</span><strong>{warnings.length}</strong><small>Selected cards</small></article>
-        <article className="metric tone-purple"><History size={18} /><span>Print Batches</span><strong>{data.history.length}</strong><small>Audit history retained</small></article>
-      </section>
-
-      <div className="tabs no-print">
-        <button className={tab === "cards" ? "active" : ""} onClick={() => setTab("cards")}><IdCard size={14} />Cards</button>
-        <button className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}><History size={14} />Issue History</button>
+      {/* ---------------- tabs + workflow ---------------- */}
+      <div className={`${styles.toolbar} no-print`}>
+        <div className={styles.tabs} role="tablist" aria-label="Staff ID card views">
+          <button
+            aria-selected={tab === "cards"}
+            className={tab === "cards" ? `${styles.tab} ${styles.tabActive}` : styles.tab}
+            onClick={() => setTab("cards")}
+            role="tab"
+            type="button"
+          >
+            <IdCard size={15} />Cards<span className={styles.tabCount}>{selected.length}</span>
+          </button>
+          <button
+            aria-selected={tab === "history"}
+            className={tab === "history" ? `${styles.tab} ${styles.tabActive}` : styles.tab}
+            onClick={() => setTab("history")}
+            role="tab"
+            type="button"
+          >
+            <History size={15} />Issue History<span className={styles.tabCount}>{data.history.length}</span>
+          </button>
+        </div>
+        {tab === "cards" ? (
+          <div className={styles.steps} aria-label="Printing workflow">
+            <span className={step === 1 ? `${styles.step} ${styles.stepActive}` : `${styles.step} ${styles.stepDone}`}><i>1</i>Configure &amp; filter</span>
+            <b aria-hidden="true" />
+            <span className={step === 2 ? `${styles.step} ${styles.stepActive}` : styles.step}><i>2</i>Select staff</span>
+            <b aria-hidden="true" />
+            <span className={styles.step}><i>3</i>Issue &amp; print</span>
+          </div>
+        ) : (
+          <span className={styles.trailNote}><History size={13} /> Audit trail · {data.history.length} batch{data.history.length === 1 ? "" : "es"} logged</span>
+        )}
       </div>
-      {error ? <div className="form-message error no-print">{error}</div> : null}
-      {setupError ? <div className="form-message error no-print">{setupError}</div> : null}
-      {notice ? <div className="form-message saved no-print">{notice}</div> : null}
+
+      {/* ---------------- notices ---------------- */}
+      {error ? (
+        <div className={`${styles.notice} ${styles.noticeBad} no-print`} role="alert">
+          <AlertTriangle size={16} /><span>{error}</span>
+          <button aria-label="Dismiss error" className={styles.noticeX} onClick={() => setError("")} type="button">×</button>
+        </div>
+      ) : null}
+      {setupError ? (
+        <div className={`${styles.notice} ${styles.noticeBad} no-print`} role="alert">
+          <AlertTriangle size={16} /><span>{setupError}</span>
+          <button aria-label="Dismiss setup error" className={styles.noticeX} onClick={() => setSetupError("")} type="button">×</button>
+        </div>
+      ) : null}
+      {notice ? (
+        <div className={`${styles.notice} ${styles.noticeOk} no-print`} role="status">
+          <CheckCircle2 size={16} /><span>{notice}</span>
+          <button aria-label="Dismiss message" className={styles.noticeX} onClick={() => setNotice("")} type="button">×</button>
+        </div>
+      ) : null}
 
       {tab === "history" ? (
-        <article className="records-table-card no-print">
-          <div className="promotion-table-head"><div><h2>Card issue history</h2><p>Previous print and reissue batches</p></div><button className="btn secondary" onClick={() => void load()}><RefreshCw size={14} />Refresh</button></div>
-          <div className="records-table staff-card-history">
-            <div className="records-row fee-head"><span>Printed</span><span>Template</span><span>Output</span><span>Cards</span><span>Active</span><span>Revoked</span><span>Printed by</span></div>
-            {data.history.map((row) => <div className="records-row fee-row" key={row.id}><span>{row.printedAt}</span><span>{row.templateName}<small>{row.printLayout}</small></span><span>{row.outputType}</span><span>{row.cardCount}</span><span>{row.activeCards}</span><span>{row.revokedCards}</span><span>{row.printedBy}</span></div>)}
-            {!data.history.length ? <div className="empty-table">No card batches have been issued yet.</div> : null}
+        <article className={`${styles.historyCard} no-print`}>
+          <div className={styles.cardHead}>
+            <div>
+              <span className={styles.kicker}>Audit trail</span>
+              <h2>Card issue history</h2>
+              <p>Previous print and reissue batches, kept for verification.</p>
+            </div>
+            <button className={styles.ghostBtn} disabled={loading} onClick={() => void load()} type="button">
+              <RefreshCw className={loading ? styles.spin : undefined} size={14} />{loading ? "Loading…" : "Refresh"}
+            </button>
+          </div>
+          <div className={styles.tableScroll}>
+            <div className={`${styles.table} ${styles.historyTable}`}>
+              <div className={`${styles.tableRow} ${styles.tableHead}`}>
+                <span>Printed</span><span>Template</span><span>Output</span><span>Cards</span><span>Active</span><span>Revoked</span><span>Printed by</span>
+              </div>
+              {data.history.map((row) => {
+                const stamp = splitStamp(row.printedAt);
+                return (
+                  <div className={`${styles.tableRow} ${styles.historyRow}`} key={row.id}>
+                    <span className={styles.dateCell}><strong>{stamp.date}</strong>{stamp.time ? <small>{stamp.time}</small> : null}</span>
+                    <span className={styles.templateCell} title={`${row.templateName} · ${row.printLayout}`}><strong>{row.templateName}</strong><small>{row.printLayout}</small></span>
+                    <span><em className={`${styles.outputChip} ${row.outputType === "PDF" ? styles.outputPdf : styles.outputPrint}`}>{row.outputType}</em></span>
+                    <span className={styles.numCell}>{row.cardCount}</span>
+                    <span className={styles.numCell}><em className={Number(row.activeCards) ? styles.countActive : styles.countZero}>{row.activeCards}</em></span>
+                    <span className={styles.numCell}><em className={Number(row.revokedCards) ? styles.countRevoked : styles.countZero}>{row.revokedCards}</em></span>
+                    <span className={styles.byCell}>{row.printedBy}</span>
+                  </div>
+                );
+              })}
+              {!data.history.length ? (
+                <div className={styles.emptyRows}>
+                  <History size={24} />
+                  <strong>No card batches have been issued yet</strong>
+                  <span>Issued and reissued cards will be logged here with their audit details.</span>
+                </div>
+              ) : null}
+            </div>
           </div>
         </article>
       ) : (
         <>
-          <article className="advanced-search promotion-controls no-print">
-            <div className="advanced-search-head"><h2><IdCard size={21} />Staff Card Setup</h2><span className="records-total">{selected.length} selected</span></div>
-            <div className="staff-card-filter-grid">
-              <label className="staff-search-field"><span>Find Staff</span><div><Search size={15} /><input placeholder="Name, employee ID, designation…" value={query} onChange={(event) => setQuery(event.target.value)} /></div></label>
-              {(["campus", "department", "status"] as const).map((key) => <label key={key}><span>{key[0].toUpperCase() + key.slice(1)}</span><select value={filters[key]} onChange={(event) => setFilters({ ...filters, [key]: event.target.value })}><option>All</option>{options(key).map((value) => <option key={value}>{value}</option>)}</select></label>)}
-              <button className="btn secondary" disabled={loading} onClick={() => void load()}><RefreshCw size={14} />{loading ? "Loading…" : "Refresh"}</button>
+          {/* ---------------- setup ---------------- */}
+          <article className={`${styles.setupCard} no-print`}>
+            <div className={styles.setupHead}>
+              <div className={styles.setupTitle}>
+                <span className={styles.setupIcon}><SlidersHorizontal size={18} /></span>
+                <div>
+                  <span className={styles.kicker}>Print configuration</span>
+                  <h2>Staff Card Setup</h2>
+                  <p>Filter the staff directory, then define the template, print layout, school name and validity printed on every card.</p>
+                </div>
+              </div>
+              <span className={styles.selectedPill}><BadgeCheck size={13} />{selected.length} selected</span>
             </div>
-            <div className="staff-card-settings-grid">
-              <label><span>Template</span><select value={settings.template} onChange={(event) => setSettings({ ...settings, template: event.target.value, layout: event.target.value === "Custom" && designLayout.canvasHeight > designLayout.canvasWidth ? "A4 - 6 cards" : "A4 - 8 cards" })}><option>Classic</option><option>Executive</option><option>Custom</option></select></label>
-              <label><span>Print Layout</span><select value={settings.layout} onChange={(event) => setSettings({ ...settings, layout: event.target.value })}>{settings.template === "Custom" && designLayout.canvasHeight > designLayout.canvasWidth ? <option>A4 - 6 cards</option> : <option>A4 - 8 cards</option>}<option>Single Card</option></select></label>
-              <label><span>School Name</span><input value={settings.school} onChange={(event) => setSettings({ ...settings, school: event.target.value })} /></label>
-              <label><span>Valid From</span><input type="date" value={settings.validFrom} onChange={(event) => setSettings({ ...settings, validFrom: event.target.value })} /></label>
-              <label><span>Valid Until</span><input type="date" value={settings.validUntil} onChange={(event) => setSettings({ ...settings, validUntil: event.target.value })} /></label>
+
+            <div className={styles.setupSection}>
+              <div className={styles.sectionLabel}><span className={styles.kicker}>Filters</span><strong>Find staff</strong></div>
+              <div className={styles.filterGrid}>
+                <label className={`${styles.field} ${styles.searchField}`}>
+                  <span>Find Staff</span>
+                  <div className={styles.searchWrap}>
+                    <Search size={15} />
+                    <input placeholder="Name, employee ID, designation…" value={query} onChange={(event) => setQuery(event.target.value)} />
+                  </div>
+                </label>
+                {(["campus", "department", "status"] as const).map((key) => (
+                  <label className={styles.field} key={key}>
+                    <span>{key[0].toUpperCase() + key.slice(1)}</span>
+                    <select value={filters[key]} onChange={(event) => setFilters({ ...filters, [key]: event.target.value })}>
+                      <option>All</option>
+                      {options(key).map((value) => <option key={value}>{value}</option>)}
+                    </select>
+                  </label>
+                ))}
+                <button className={`${styles.ghostBtn} ${styles.refreshBtn}`} disabled={loading} onClick={() => void load()} type="button">
+                  <RefreshCw className={loading ? styles.spin : undefined} size={14} />{loading ? "Loading…" : "Refresh"}
+                </button>
+              </div>
             </div>
-            <div className="staff-card-save-row">
-              <span>{setupLoading ? "Loading saved setup…" : settings.template === "Custom" && (!designId || designDirty) ? "Save the custom design first." : setupDirty ? "Changes to this setup are not saved yet." : "Setup saved for your account."}</span>
-              <button className="btn primary" type="button" disabled={setupLoading || setupSaving || !setupDirty || (settings.template === "Custom" && (!designId || designDirty))} onClick={() => void saveSetup()}><Save size={15} />{setupSaving ? "Saving…" : setupDirty ? "Save Setup" : "Saved"}</button>
+
+            <div className={styles.setupDivider} />
+
+            <div className={styles.setupSection}>
+              <div className={styles.sectionLabel}><span className={styles.kicker}>Setup</span><strong>Template &amp; validity</strong></div>
+              <div className={styles.settingsGrid}>
+                <label className={styles.field}>
+                  <span>Template</span>
+                  <select value={settings.template} onChange={(event) => setSettings({ ...settings, template: event.target.value, layout: event.target.value === "Custom" && designLayout.canvasHeight > designLayout.canvasWidth ? "A4 - 6 cards" : "A4 - 8 cards" })}>
+                    <option>Classic</option><option>Executive</option><option>Custom</option>
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>Print Layout</span>
+                  <select value={settings.layout} onChange={(event) => setSettings({ ...settings, layout: event.target.value })}>
+                    {settings.template === "Custom" && designLayout.canvasHeight > designLayout.canvasWidth ? <option>A4 - 6 cards</option> : <option>A4 - 8 cards</option>}
+                    <option>Single Card</option>
+                  </select>
+                </label>
+                <label className={styles.field}>
+                  <span>School Name</span>
+                  <input value={settings.school} onChange={(event) => setSettings({ ...settings, school: event.target.value })} />
+                </label>
+                <label className={styles.field}>
+                  <span>Valid From</span>
+                  <input type="date" value={settings.validFrom} onChange={(event) => setSettings({ ...settings, validFrom: event.target.value })} />
+                </label>
+                <label className={styles.field}>
+                  <span>Valid Until</span>
+                  <input type="date" value={settings.validUntil} onChange={(event) => setSettings({ ...settings, validUntil: event.target.value })} />
+                </label>
+              </div>
             </div>
-            {settings.template === "Custom" ? <CardDesignEditor
-              cardType="staff" designs={designs} selectedId={designId} name={designName} campus={designCampus} campuses={campuses}
-              layout={designLayout} frontAssetId={frontAssetId} backAssetId={backAssetId}
-              settings={{ school: settings.school, session: "Academic Department", expiry: settings.validUntil }} canManage={canManageDesigns}
-              busy={designBusy} dirty={designDirty} error={designError} onSelect={selectDesign}
-              onName={(value) => { setDesignName(value); setDesignDirty(true); }}
-              onCampus={(value) => { setDesignCampus(value); setDesignDirty(true); }}
-              onLayout={(value) => { setDesignLayout(value); setDesignDirty(true); }}
-              onUpload={(file) => void uploadDesignImage(file)} onUploadBack={(file) => void uploadDesignImage(file, "back")}
-              onRemoveImage={() => { setFrontAssetId(null); setDesignDirty(true); }} onRemoveBack={() => { setBackAssetId(null); setDesignDirty(true); }}
-              onSave={() => void saveDesign()} onNew={() => selectDesign("")}
-              onImportHtml={(file) => void importDesignHtml(file)} onDownloadTemplate={() => downloadHtml(cardHtmlTemplate(designCampus || "Main Campus", "staff"), "staff-card-design-template.html")}
-              onExportHtml={() => void exportDesignHtml()}
-            /> : null}
+
+            <div className={styles.saveRow}>
+              <span className={`${styles.saveState} ${setupDirty && !setupLoading ? styles.saveDirty : ""}`}>
+                <i className={styles.dot} />{saveHint}
+              </span>
+              <button
+                className={styles.saveBtn}
+                disabled={setupLoading || setupSaving || !setupDirty || (settings.template === "Custom" && (!designId || designDirty))}
+                onClick={() => void saveSetup()}
+                type="button"
+              >
+                <Save size={15} />{setupSaving ? "Saving…" : setupDirty ? "Save Setup" : "Saved"}
+              </button>
+            </div>
+
+            {settings.template === "Custom" ? (
+              <div className={styles.designerWrap}>
+                <CardDesignEditor
+                  cardType="staff" designs={designs} selectedId={designId} name={designName} campus={designCampus} campuses={campuses}
+                  layout={designLayout} frontAssetId={frontAssetId} backAssetId={backAssetId}
+                  settings={{ school: settings.school, session: "Academic Department", expiry: settings.validUntil }} canManage={canManageDesigns}
+                  busy={designBusy} dirty={designDirty} error={designError} onSelect={selectDesign}
+                  onName={(value) => { setDesignName(value); setDesignDirty(true); }}
+                  onCampus={(value) => { setDesignCampus(value); setDesignDirty(true); }}
+                  onLayout={(value) => { setDesignLayout(value); setDesignDirty(true); }}
+                  onUpload={(file) => void uploadDesignImage(file)} onUploadBack={(file) => void uploadDesignImage(file, "back")}
+                  onRemoveImage={() => { setFrontAssetId(null); setDesignDirty(true); }} onRemoveBack={() => { setBackAssetId(null); setDesignDirty(true); }}
+                  onSave={() => void saveDesign()} onNew={() => selectDesign("")}
+                  onImportHtml={(file) => void importDesignHtml(file)} onDownloadTemplate={() => downloadHtml(cardHtmlTemplate(designCampus || "Main Campus", "staff"), "staff-card-design-template.html")}
+                  onExportHtml={() => void exportDesignHtml()}
+                />
+              </div>
+            ) : null}
           </article>
 
-          <div className="staff-attendance-note no-print"><ShieldOff size={18} /><div><strong>Unique scan codes for staff attendance</strong><span>Issue a card, then scan its QR code or barcode on the Barcode Attendance screen to record arrival or departure.</span></div></div>
-          {warnings.length ? <div className="card-warning no-print"><AlertTriangle size={18} /><div><strong>{warnings.length} selected card(s) have no photo</strong><span>Initials will be printed as a placeholder. Add staff photos for official cards.</span></div></div> : null}
+          {/* ---------------- callouts ---------------- */}
+          <div className={`${styles.callouts} no-print`}>
+            <div className={`${styles.callout} ${styles.calloutInfo}`}>
+              <span className={styles.calloutIcon}><ShieldOff size={17} /></span>
+              <div>
+                <strong>Unique scan codes for staff attendance</strong>
+                <span>Issue a card, then scan its QR code or barcode on the Barcode Attendance screen to record arrival or departure.</span>
+              </div>
+            </div>
+            {warnings.length ? (
+              <div className={`${styles.callout} ${styles.calloutWarn}`} role="status">
+                <span className={styles.calloutIcon}><AlertTriangle size={17} /></span>
+                <div>
+                  <strong>{warnings.length} selected card(s) have no photo</strong>
+                  <span>Initials will be printed as a placeholder. Add staff photos for official cards.</span>
+                </div>
+              </div>
+            ) : null}
+          </div>
 
-          <div className="staff-card-workspace">
-            <article className="records-table-card no-print">
-              <div className="promotion-table-head"><div><h2>Select Staff</h2><p>{visible.length} matching record(s)</p></div><button className="btn secondary" onClick={selectVisible}>{visible.length && visible.every((member) => selected.includes(member.id)) ? "Clear Visible" : "Select Visible"}</button></div>
-              <div className="records-table staff-card-table">
-                <div className="records-row fee-head"><span /><span>Staff Member</span><span>Department</span><span>Status</span><span>Card</span></div>
-                {visible.map((member) => <div className={`records-row fee-row ${selected.includes(member.id) ? "selected-row" : ""}`} key={member.id} onClick={() => toggle(member.id)}><span><input aria-label={`Select ${member.name}`} checked={selected.includes(member.id)} onChange={() => toggle(member.id)} onClick={(event) => event.stopPropagation()} type="checkbox" /></span><span className="staff-table-person"><i>{member.photo ? <Image alt="" height={34} src={member.photo} unoptimized width={34} /> : initials(member.name)}</i><span><strong>{member.name}</strong><small>{member.employeeId} · {member.designation}</small></span></span><span>{member.department}<small>{member.campus}</small></span><span><em className={`status-chip ${member.status.toLowerCase().replace(/\s+/g, "-")}`}>{member.status}</em></span><span>{member.activeCard ? <em className="active-card-chip">Active</em> : <small>Not issued</small>}</span></div>)}
-                {!visible.length && !loading ? <div className="empty-table">No staff match these filters.</div> : null}
+          {/* ---------------- directory + preview studio ---------------- */}
+          <div className={styles.workspace}>
+            <article className={`${styles.selectCard} no-print`}>
+              <div className={styles.cardHead}>
+                <div>
+                  <span className={styles.kicker}>Directory</span>
+                  <h2>Select Staff <span className={styles.countBadge}>{visible.length}</span></h2>
+                  <p>{visible.length} matching record(s){selected.length ? ` · ${selected.length} selected` : ""}</p>
+                </div>
+                <button className={styles.ghostBtn} disabled={!visible.length} onClick={selectVisible} type="button">
+                  {allVisibleSelected ? "Clear Visible" : "Select Visible"}
+                </button>
+              </div>
+              <div className={styles.tableScroll}>
+                <div className={`${styles.table} ${styles.staffTable}`}>
+                  <div className={`${styles.tableRow} ${styles.tableHead}`}>
+                    <span /><span>Staff Member</span><span>Department</span><span>Status</span><span>Card</span>
+                  </div>
+                  {visible.map((member) => {
+                    const isSelected = selected.includes(member.id);
+                    return (
+                      <div
+                        aria-selected={isSelected}
+                        className={`${styles.tableRow} ${styles.staffRow} ${isSelected ? styles.rowSelected : ""}`}
+                        key={member.id}
+                        onClick={() => toggle(member.id)}
+                        role="row"
+                      >
+                        <span className={styles.checkCell} onClick={(event) => event.stopPropagation()}>
+                          <input
+                            aria-label={`Select ${member.name}`}
+                            checked={isSelected}
+                            onChange={() => toggle(member.id)}
+                            type="checkbox"
+                          />
+                        </span>
+                        <span className={styles.personCell}>
+                          <i className={styles.avatar}>
+                            {member.photo ? <Image alt="" height={38} src={member.photo} unoptimized width={38} /> : initials(member.name)}
+                          </i>
+                          <span>
+                            <strong>{member.name}</strong>
+                            <small>{member.employeeId} · {member.designation}</small>
+                          </span>
+                        </span>
+                        <span className={styles.deptCell}>{member.department}<small>{member.campus}</small></span>
+                        <span><em className={statusClass(member.status)}>{member.status}</em></span>
+                        <span>{member.activeCard ? <em className={styles.activeChip}>Active</em> : <small className={styles.notIssued}>Not issued</small>}</span>
+                      </div>
+                    );
+                  })}
+                  {!visible.length && !loading ? (
+                    <div className={styles.emptyRows}>
+                      <Search size={24} />
+                      <strong>No staff match these filters</strong>
+                      <span>Adjust the search or filters above to widen the list.</span>
+                    </div>
+                  ) : null}
+                  {!visible.length && loading ? (
+                    <div className={styles.emptyRows}>
+                      <RefreshCw className={styles.spin} size={24} />
+                      <strong>Loading staff records…</strong>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </article>
 
-            <article className="staff-card-preview-panel">
-              <div className="staff-preview-heading no-print"><div><h2>Card Preview</h2><p>{chosen.some((member) => !member.activeCardId) ? "Saved barcodes are shown below. Issue each card to activate scanning; QR codes are previews until issue." : "Saved QR and barcode codes for each staff member."}</p></div><span><CalendarRange size={14} />Valid until {settings.validUntil}</span></div>
-              {chosen.length ? chosen.slice(0, 8).map((member) => settings.template === "Custom" ? <CustomCardCanvas key={member.id} cardType="staff" design={{ layout: designLayout, frontAssetId }} person={{ name: member.name, photo: member.photo, admissionNo: member.employeeId, className: member.designation, section: "", campus: member.campus }} settings={{ school: settings.school, session: member.department, expiry: settings.validUntil }} qrDataUrl={issuedQr[member.id]} qrPayload={member.activeCardId ? `EFSTAFF:${member.activeCardId}` : undefined} barcodeDataUrl={issuedBarcode[member.id] || (member.barcodeCode ? barcodeImage(member.barcodeCode) : undefined)} /> : <StaffCard key={member.id} member={member} qrDataUrl={issuedQr[member.id]} barcodeDataUrl={issuedBarcode[member.id] || (member.barcodeCode ? barcodeImage(member.barcodeCode) : undefined)} settings={settings} />) : <div className="staff-preview-empty no-print"><Building2 size={34} /><strong>Select staff to preview cards</strong><span>Use the filters and checklist on the left.</span></div>}
-              {chosen.length ? <div className="staff-saved-barcode-list no-print">{chosen.slice(0, 8).map((member) => <div key={member.id}><strong>{member.name}</strong><code>{member.barcodeCode || "Code not generated"}</code><span>{member.activeCard ? "Active card" : "Issue card to activate"}</span></div>)}</div> : null}
-              {settings.template === "Custom" && backAssetId && chosen.length ? <div className="custom-card-back-pages"><h3 className="no-print">Back side</h3>{chosen.slice(0, 8).map((member) => <svg key={member.id} className={`custom-card-canvas ${designLayout.canvasHeight > designLayout.canvasWidth ? "is-portrait" : ""}`} viewBox={`0 0 ${designLayout.canvasWidth} ${designLayout.canvasHeight}`} role="img" aria-label={`Back of ${member.name} card`}><image href={`/api/student-id-card-designs?asset=${encodeURIComponent(backAssetId)}`} width={designLayout.canvasWidth} height={designLayout.canvasHeight} /></svg>)}</div> : null}
-              {chosen.length > 8 ? <p className="preview-overflow no-print">+ {chosen.length - 8} more selected card(s) will be included in the output.</p> : null}
+            <article className={styles.previewPanel}>
+              <div className={`${styles.previewHead} no-print`}>
+                <div>
+                  <span className={styles.kicker}>Card studio</span>
+                  <h2>Card Preview</h2>
+                  <p>{!chosen.length
+                    ? "Selected staff appear here with their photo, department and saved scan codes."
+                    : chosen.some((member) => !member.activeCardId)
+                      ? "Saved barcodes are shown below. Issue each card to activate scanning; QR codes are previews until issue."
+                      : "Saved QR and barcode codes for each staff member."}</p>
+                </div>
+                <span className={styles.validityPill}><CalendarRange size={14} />Valid until {settings.validUntil}</span>
+              </div>
+
+              <div className={styles.cardStack}>
+                {chosen.length ? chosen.slice(0, 8).map((member) => (
+                  settings.template === "Custom" ? (
+                    <CustomCardCanvas
+                      cardType="staff"
+                      design={{ layout: designLayout, frontAssetId }}
+                      key={member.id}
+                      person={{ name: member.name, photo: member.photo, admissionNo: member.employeeId, className: member.designation, section: "", campus: member.campus }}
+                      settings={{ school: settings.school, session: member.department, expiry: settings.validUntil }}
+                      qrDataUrl={issuedQr[member.id]}
+                      qrPayload={member.activeCardId ? `EFSTAFF:${member.activeCardId}` : undefined}
+                      barcodeDataUrl={issuedBarcode[member.id] || (member.barcodeCode ? barcodeImage(member.barcodeCode) : undefined)}
+                    />
+                  ) : (
+                    <StaffCard
+                      barcodeDataUrl={issuedBarcode[member.id] || (member.barcodeCode ? barcodeImage(member.barcodeCode) : undefined)}
+                      key={member.id}
+                      member={member}
+                      qrDataUrl={issuedQr[member.id]}
+                      settings={settings}
+                    />
+                  )
+                )) : (
+                  <div className={`${styles.previewEmpty} no-print`}>
+                    <span className={styles.emptyArt} aria-hidden="true"><i /><i /><span><IdCard size={26} /></span></span>
+                    <strong>Select staff to preview cards</strong>
+                    <span>Pick one or more people from the directory list, then review their card before issuing.</span>
+                    <div className={styles.emptyHints}>
+                      <span><b>1</b>Choose staff</span>
+                      <span><b>2</b>Check details</span>
+                      <span><b>3</b>Issue &amp; print</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {chosen.length ? (
+                <div className={`${styles.savedList} no-print`}>
+                  <div className={styles.savedHead}>
+                    <span>Saved scan codes</span>
+                    <small>{chosen.length} card{chosen.length === 1 ? "" : "s"}</small>
+                  </div>
+                  {chosen.slice(0, 8).map((member) => (
+                    <div className={styles.savedRow} key={member.id}>
+                      <strong>{member.name}</strong>
+                      <code>{member.barcodeCode || "Code not generated"}</code>
+                      <span className={member.activeCard ? styles.savedActive : styles.savedPending}>{member.activeCard ? "Active card" : "Issue card to activate"}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {settings.template === "Custom" && backAssetId && chosen.length ? (
+                <div className={`${styles.backPages} custom-card-back-pages`}>
+                  <h3 className="no-print">Back side</h3>
+                  {chosen.slice(0, 8).map((member) => (
+                    <svg
+                      aria-label={`Back of ${member.name} card`}
+                      className={`custom-card-canvas ${designLayout.canvasHeight > designLayout.canvasWidth ? "is-portrait" : ""}`}
+                      key={member.id}
+                      role="img"
+                      viewBox={`0 0 ${designLayout.canvasWidth} ${designLayout.canvasHeight}`}
+                    >
+                      <image href={`/api/student-id-card-designs?asset=${encodeURIComponent(backAssetId)}`} width={designLayout.canvasWidth} height={designLayout.canvasHeight} />
+                    </svg>
+                  ))}
+                </div>
+              ) : null}
+
+              {chosen.length > 8 ? <p className={`${styles.previewOverflow} no-print`}>+ {chosen.length - 8} more selected card(s) will be included in the output.</p> : null}
             </article>
           </div>
         </>

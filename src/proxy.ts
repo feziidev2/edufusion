@@ -1,6 +1,32 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { corsPreflight } from "@/lib/cors";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { corsPreflight, corsResponse } from "@/lib/cors";
+import { SESSION_COOKIE, verifySessionToken, type SessionUser } from "@/lib/session";
+
+const CAMPUS_COOKIE = "ef_campus";
+
+function decodeCookieValue(raw: string) {
+  try {
+    return decodeURIComponent(raw).trim();
+  } catch {
+    return raw.trim();
+  }
+}
+
+/**
+ * A campus principal always works inside their own campus, and staff only
+ * inside the campuses granted to them. Rewriting the campus scope cookie here
+ * means every API route that reads it is scoped even when the browser sends a
+ * different campus. The main administrator has no binding and is untouched.
+ */
+function forcedCampusName(session: SessionUser, current: string): string | null {
+  if (session.role === "admin" && session.campusId && session.campusName) return session.campusName;
+  if (session.campusNames?.length) {
+    const selected = decodeCookieValue(current);
+    if (selected && session.campusNames.includes(selected)) return null;
+    return session.campusNames[0];
+  }
+  return null;
+}
 
 const PUBLIC_PATHS = new Set([
   "/login",
@@ -43,6 +69,11 @@ const PUBLIC_PATHS = new Set([
   // the payload signature when an app secret is configured.
   "/api/whatsapp/webhook",
   "/live/join",
+  // Parent learning-material files: a <video> or <img> element cannot send
+  // the session header, so the route accepts either the session or the
+  // short-lived material ticket the sections API embeds in media URLs. The
+  // route checks the ticket, the child link, and the document permission.
+  "/api/guardian-access/materials/asset",
 ]);
 
 // Invite acceptance is public: the recipient has no session yet, and the token
@@ -92,7 +123,20 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return NextResponse.next();
-  if (verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
+
+  const cookieSession = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  if (cookieSession) {
+    const forced = forcedCampusName(cookieSession, request.cookies.get(CAMPUS_COOKIE)?.value ?? "");
+    if (!forced) return NextResponse.next();
+    const headers = new Headers(request.headers);
+    const forwarded = request.cookies
+      .getAll()
+      .filter((cookie) => cookie.name !== CAMPUS_COOKIE)
+      .map((cookie) => `${cookie.name}=${cookie.value}`);
+    forwarded.push(`${CAMPUS_COOKIE}=${encodeURIComponent(forced)}`);
+    headers.set("cookie", forwarded.join("; "));
+    return NextResponse.next({ request: { headers } });
+  }
 
   /**
    * The mobile app carries its session in a header, because a phone keeps no
@@ -101,14 +145,21 @@ export function proxy(request: NextRequest) {
    * already reads, so the rest of the school never has to know about it.
    */
   const headerSession = request.headers.get("x-ef-session");
-  if (headerSession && verifySessionToken(headerSession)) {
+  const headerSessionUser = verifySessionToken(headerSession);
+  if (headerSession && headerSessionUser) {
     const headers = new Headers(request.headers);
-    headers.set("cookie", `${SESSION_COOKIE}=${headerSession}`);
+    const forced = forcedCampusName(headerSessionUser, "");
+    headers.set(
+      "cookie",
+      forced
+        ? `${SESSION_COOKIE}=${headerSession}; ${CAMPUS_COOKIE}=${encodeURIComponent(forced)}`
+        : `${SESSION_COOKIE}=${headerSession}`,
+    );
     return NextResponse.next({ request: { headers } });
   }
 
   if (pathname.startsWith("/api/")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return corsResponse(request, NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
   }
 
   const loginUrl = new URL("/login", request.url);

@@ -29,3 +29,15 @@ test("a password is never echoed back in the result", () => {
   assert.equal(result.ok, true);
   assert.equal("password" in result.value, false);
 });
+
+test("staff selection and email mode are required independently of access level", () => {
+  const base = {accountType:"staff",password:"password123",role:"admin"};
+  assert.match(validateUserInput(base).error,/staff member/i);
+  assert.match(validateUserInput({...base,staffId:3}).error,/Existing Email or New Email/i);
+  const existing=validateUserInput({...base,staffId:3,emailMode:"existing"});
+  assert.equal(existing.ok,true);
+  assert.equal(existing.value.staffId,3);
+  assert.equal(existing.value.role,"admin");
+  assert.match(validateUserInput({...base,staffId:3,emailMode:"new",email:"invalid"}).error,/email/i);
+  assert.match(validateUserInput({name:"Test",email:"test@example.com",password:"password123",accountType:"not_staff",staffId:3}).error,/Choose Staff/i);
+});

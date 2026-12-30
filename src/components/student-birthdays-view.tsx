@@ -7,17 +7,18 @@ import {
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
-  Chip,
-  FilterButton,
-  MetricStrip,
-  Panel,
   PersonCard,
-  RosterRibbon,
-  StepRail,
-  StudentHero,
   ViewToggle,
   studentStyles,
 } from "@/components/student-management-ui";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 import {
   ALL_MONTHS,
   CHANNELS,
@@ -263,32 +264,47 @@ export default function StudentBirthdaysView({ page }: { page: PageSpec }) {
   }, [card, cardPhoto, schoolBrand]);
 
   return (
-    <section className={studentStyles.page}>
-      <StudentHero
+    <section className={staffStyles.page}>
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={apply} type="button"><RefreshCw size={15} />{loading ? "Refreshing…" : "Refresh"}</button>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={!birthdays.length} onClick={exportCsv} type="button"><Printer size={15} />Print / Export</button>
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={loading} onClick={apply} type="button"><RefreshCw size={15} />{loading ? "Refreshing…" : "Refresh"}</button>
+          <button
+            className={staffStyles.heroLink}
+            disabled={!birthdays.length}
+            onClick={exportCsv}
+            style={{ border: 0, cursor: !birthdays.length ? "not-allowed" : "pointer", opacity: !birthdays.length ? 0.55 : 1 }}
+            type="button"
+          >
+            <Printer size={15} />Print / Export
+          </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={birthdays.length ? `${birthdays.length} birthdays in this window · ${pending.length} still waiting` : "No birthdays in this window"}
-          people={birthdays.slice(0, 7).map((row) => ({ name: row.name }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={[
-        { label: "Birthdays", value: data?.total ?? 0, detail: "In the selected window", tone: "blue", icon: <Cake size={18} /> },
-        { label: "Awaiting Greeting", value: pending.length, detail: "Not sent this year", tone: "amber", icon: <Gift size={18} /> },
-        { label: "Greeted", value: data?.greetingCount ?? 0, detail: "Already sent", tone: "green", icon: <CheckCircle2 size={18} /> },
-        { label: "DOB Errors", value: dobErrors.length, detail: "Missing or invalid DOB", tone: "rose", icon: <AlertTriangle size={18} /> },
+      <StaffChannel
+        icon={<Cake size={17} />}
+        tag={data?.settings.autoGreeting ? "Auto ON" : "Manual Only"}
+        tagOn={Boolean(data?.settings.autoGreeting)}
+        title="Birthday greeting policy"
+      >
+        {birthdays.length
+          ? `${birthdays.length} birthdays in this window · ${pending.length} still awaiting greeting · Each student can be greeted once per year.`
+          : "No birthdays fall in this window. Pick a different month or clear the date range."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Birthdays", value: data?.total ?? 0, icon: <Cake size={18} /> },
+        { label: "Awaiting Greeting", value: pending.length, icon: <Gift size={18} /> },
+        { label: "Greeted", value: data?.greetingCount ?? 0, icon: <CheckCircle2 size={18} /> },
+        { label: "DOB Errors", value: dobErrors.length, icon: <AlertTriangle size={18} /> },
       ]} />
 
-      <StepRail active={selected.length ? 2 : 1} steps={["Window", "Pick students", "Send greeting"]} />
+      <StaffRail active={selected.length ? 2 : 1} steps={["Window", "Pick students", "Send greeting"]} />
 
-      <Panel
-        aside={<Chip label="Showing" value={birthdays.length} tone="teal" />}
+      <StaffPanel
+        controls={<span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>Showing {birthdays.length}</span>}
         step="01"
         subtitle="Narrow the window by month or date range, then by campus and class."
         title="Birthday filters"
@@ -317,7 +333,7 @@ export default function StudentBirthdaysView({ page }: { page: PageSpec }) {
             </select>
           </label>
           <div className={studentStyles.controls}>
-            <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={loading} onClick={apply} type="button">
+            <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={loading} onClick={apply} type="button">
               {loading ? "Loading…" : "Apply filters"}
             </button>
           </div>
@@ -331,18 +347,19 @@ export default function StudentBirthdaysView({ page }: { page: PageSpec }) {
             )}
           </p>
         ) : null}
-      </Panel>
+      </StaffPanel>
 
-      <Panel
-        aside={<>
-          <Chip label="In window" value={birthdays.length} tone="slate" />
-          <Chip label="Pending" value={pending.length} tone="amber" />
+      <StaffPanel
+        controls={<>
+          <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{pending.length} Pending</span>
           <label className={studentStyles.inlineField}><span>Channel</span>
             <select onChange={(e) => setChannel(e.target.value as Channel)} value={channel}>
               {CHANNELS.map((c) => <option key={c}>{c}</option>)}
             </select>
           </label>
-          <FilterButton onClick={toggleAll}>{selected.length === pending.length && pending.length ? "Clear all" : "Select all"}</FilterButton>
+          <button className={staffStyles.btn} onClick={toggleAll} type="button">
+            {selected.length === pending.length && pending.length ? "Clear all" : "Select all"}
+          </button>
           <ViewToggle
             onChange={setView}
             options={[
@@ -351,11 +368,10 @@ export default function StudentBirthdaysView({ page }: { page: PageSpec }) {
             ]}
             value={view}
           />
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={!selected.length || sending} onClick={() => void sendGreeting(selected, channel)} type="button">
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={!selected.length || sending} onClick={() => void sendGreeting(selected, channel)} type="button">
             <Send size={15} />{sending ? "Sending…" : `Send greeting${selected.length ? ` (${selected.length})` : ""}`}
           </button>
         </>}
-        flush
         step="02"
         subtitle="Select students to send an approved greeting. Each student can only be greeted once per year."
         title={`Birthday list${data ? ` (${data.year})` : ""}`}
@@ -429,12 +445,11 @@ export default function StudentBirthdaysView({ page }: { page: PageSpec }) {
         </div>
         </div>
         )}
-      </Panel>
+      </StaffPanel>
 
       {dobErrors.length ? (
-        <Panel
-          aside={<Chip label="Errors" value={dobErrors.length} tone="rose" />}
-          flush
+        <StaffPanel
+          controls={<span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{dobErrors.length} Errors</span>}
           step="03"
           subtitle="These students are excluded from the birthday list because their date of birth is missing or invalid. Fix it in Student Information."
           title="DOB error list"
@@ -456,10 +471,10 @@ export default function StudentBirthdaysView({ page }: { page: PageSpec }) {
             ))}
           </div>
           </div>
-        </Panel>
+        </StaffPanel>
       ) : null}
 
-      <Panel
+      <StaffPanel
         step="04"
         subtitle="Automated messages follow these settings and are off unless explicitly enabled."
         title="Greeting settings"
@@ -475,7 +490,7 @@ export default function StudentBirthdaysView({ page }: { page: PageSpec }) {
         <p className={studentStyles.fieldHint}>
           Change these in Settings → General Settings (<code>birthday_auto_greeting</code>, <code>birthday_show_age</code>, <code>birthday_show_guardian_contact</code>).
         </p>
-      </Panel>
+      </StaffPanel>
 
       {card ? (
         <div className="xml-modal-backdrop" onClick={() => setCard(null)}>

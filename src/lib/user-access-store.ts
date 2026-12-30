@@ -12,11 +12,11 @@ import { ACCESS_SECTION_KEYS, expandAccessKeys, normaliseModuleKeys } from "@/li
 export type UserAccess = { restricted: boolean; modules: string[] };
 
 /** Replace the access of one account with the ticked groups. */
-export async function saveUserAccess(userId: number, keys: string[]) {
+export async function saveUserAccess(userId: number, keys: string[], connection: Pick<typeof db, "query"> = db) {
   const wanted = new Set(normaliseModuleKeys(keys));
-  await db.query("DELETE FROM user_module_access WHERE user_id = ?", [userId]);
+  await connection.query("DELETE FROM user_module_access WHERE user_id = ?", [userId]);
   for (const key of ACCESS_SECTION_KEYS) {
-    await db.query("INSERT INTO user_module_access (user_id, module_key, granted) VALUES (?, ?, ?)", [
+    await connection.query("INSERT INTO user_module_access (user_id, module_key, granted) VALUES (?, ?, ?)", [
       userId,
       key,
       wanted.has(key) ? 1 : 0,

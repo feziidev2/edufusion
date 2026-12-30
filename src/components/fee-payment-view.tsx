@@ -436,7 +436,7 @@ export default function FeePaymentView({ page }: { page: PageSpec }) {
                   <b>{entry.name}</b>
                   <small>
                     {entry.className}
-                    {entry.sectionName ? ` - ${entry.sectionName}` : ""} Â· {entry.admissionNo}
+                    {entry.sectionName ? ` - ${entry.sectionName}` : ""} · {entry.admissionNo}
                   </small>
                 </span>
                 <span className={`fp-child-due ${outstanding > 0 ? "due" : "clear"}`}>
@@ -768,7 +768,7 @@ export default function FeePaymentView({ page }: { page: PageSpec }) {
                     <button onClick={() => setReceipt(row)} type="button">
                       <b>{row.receiptNo}</b>
                       <span>
-                        {money(row.amount, currency)} Â· {row.studentName}
+                        {money(row.amount, currency)} · {row.studentName}
                       </span>
                       <em>{row.issuedAt}</em>
                     </button>
@@ -795,7 +795,7 @@ export default function FeePaymentView({ page }: { page: PageSpec }) {
                   <li key={row.id}>
                     <b>{row.refundNo}</b>
                     <span>
-                      {money(row.amount, currency)} Â· {row.status}
+                      {money(row.amount, currency)} · {row.status}
                     </span>
                     <em>{row.reason}</em>
                   </li>
@@ -856,7 +856,7 @@ export default function FeePaymentView({ page }: { page: PageSpec }) {
             <header>
               <div>
                 <h2>{receipt.receiptNo}</h2>
-                <p>EduFusion Suite Â· {receipt.issuedAt}</p>
+                <p>EduFusion Suite · {receipt.issuedAt}</p>
               </div>
               <button className="tt-icon-btn" onClick={() => setReceipt(null)} title="Close" type="button">
                 <X size={16} />

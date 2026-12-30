@@ -645,7 +645,7 @@ export default function TimetableCreateView({ page }: { page: PageSpec }) {
               }}
               defaultValue=""
             >
-              <option value="">Open a draftâ€¦</option>
+              <option value="">Open a draft…</option>
               {myDrafts.map((version) => (
                 <option key={version.id} value={version.id}>
                   Draft v{version.versionNo} - {version.effectiveFrom || "no start date"}

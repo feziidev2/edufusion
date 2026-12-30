@@ -1,10 +1,9 @@
-import { rm } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUserFrom } from "@/lib/auth";
+import { corsPreflight, corsResponse } from "@/lib/cors";
+import { removeStoredFile } from "@/lib/campus-storage";
 import { campusFromCookie } from "@/lib/campus-scope";
 import { db } from "@/lib/db";
-import { liveRecordingDirectory } from "@/lib/live-recordings";
 import { verifyLiveTicket } from "@/lib/live-ticket";
 
 /**
@@ -117,19 +116,29 @@ function toClass(row: Row): ClassRow {
   };
 }
 
-export async function GET(request: Request) {
-  const user = await getSessionUser();
+async function listLiveClasses(request: Request) {
+  const user = await getSessionUserFrom(request);
   if (!user) return json({ error: "Unauthorized" }, 401);
 
+  if (!["admin","staff","teacher"].includes(user.role)) return json({error:"Staff access required."},403);
   const campus = campusFromCookie(request);
   const params = new URL(request.url).searchParams;
   const status = params.get("status") ?? "";
   const search = (params.get("search") ?? "").trim();
   // "class" is a scheduled live session, "call" is an instant video call.
-  const kind = params.get("kind") === "call" ? "call" : "class";
-
-  const where: string[] = ["lc.kind = ?"];
-  const values: unknown[] = [kind];
+  // The default board stays class-only (the web console's own view); the
+  // teacher app asks for kind=all so instant classes sit on the same board,
+  // joinable, cancellable and deletable like any scheduled class.
+  const kindParam = params.get("kind") ?? "";
+  const where: string[] = [];
+  const values: unknown[] = [];
+  if (kindParam === "call" || kindParam === "class") {
+    where.push("lc.kind = ?");
+    values.push(kindParam);
+  } else if (kindParam !== "all") {
+    where.push("lc.kind = ?");
+    values.push("class");
+  }
   if (campus) {
     where.push("lc.campus = ?");
     values.push(campus);
@@ -194,6 +203,7 @@ export async function GET(request: Request) {
   );
 
   return json({
+    viewer: { id:user.id,name:user.name,role:user.role },
     classes,
     calls: classes,
     summary,
@@ -214,7 +224,7 @@ export async function GET(request: Request) {
   });
 }
 
-export async function POST(request: Request) {
+async function actOnLiveClasses(request: Request) {
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -223,7 +233,7 @@ export async function POST(request: Request) {
   }
 
   const action = clean(body.action) || "create";
-  const user = await getSessionUser();
+  const user = await getSessionUserFrom(request);
   // A student without a session may only ask to join, with the ticket they
   // received from the join route.
   const ticket = verifyLiveTicket(clean(body.ticket));
@@ -232,8 +242,19 @@ export async function POST(request: Request) {
   }
   const actor = user ?? { id: 0, name: ticket?.name || "Student", role: "student", email: "" };
 
+  if (user && !["admin","staff","teacher"].includes(user.role)) return json({error:"Staff access required."},403);
   try {
+    if (user && user.role !== "admin" && action !== "create") {
+      const id=Number(body.classId || body.id || 0);
+      const [owned] = await db.query(action === "allow" || action === "decline"
+        ? "SELECT lc.id FROM live_classes lc JOIN live_class_requests r ON r.class_id=lc.id WHERE r.id=? AND (lc.teacher_user_id=? OR lc.created_by_id=? OR LOWER(lc.teacher_name)=LOWER(?))"
+        : "SELECT id FROM live_classes WHERE id=? AND (teacher_user_id=? OR created_by_id=? OR LOWER(teacher_name)=LOWER(?))",
+        [action === "allow" || action === "decline" ? Number(body.requestId):id,user.id,user.id,user.name]);
+      if (!(owned as Row[]).length) return json({error:"You can manage only your own live classes."},403);
+    }
     if (action === "create") {
+      if (!user) return json({error:"Staff access required."},403);
+      if (user.role !== "admin") { body.teacherName=user.name; body.teacherUserId=user.id; }
       // A video call starts right away; a live class is scheduled for a slot.
       const kind = clean(body.kind) === "call" ? "call" : "class";
       const title = clean(body.title);
@@ -380,17 +401,19 @@ export async function POST(request: Request) {
     if (action === "delete") {
       const id = Number(body.id || 0);
       if (!Number.isInteger(id) || id <= 0) throw new LiveClassError("Choose a live class.");
-      const [rows] = await db.query(`SELECT id FROM live_classes WHERE id = ?`, [id]);
-      if (!(rows as Row[]).length) throw new LiveClassError("The live class no longer exists.", 404);
+      const [rows] = await db.query(`SELECT id, campus FROM live_classes WHERE id = ?`, [id]);
+      const liveRow = (rows as Row[])[0];
+      if (!liveRow) throw new LiveClassError("The live class no longer exists.", 404);
 
       // The recordings of this class go with it — files first, then rows.
+      const campus = String(liveRow.campus || "");
       const [recordings] = await db.query(
         "SELECT stored_name FROM live_class_recordings WHERE class_id = ?",
         [id],
       );
       await Promise.all(
         (recordings as Row[]).map((row) =>
-          rm(path.join(liveRecordingDirectory(), String(row.stored_name || "")), { force: true }).catch(() => undefined),
+          removeStoredFile(["live-recordings"], String(row.stored_name || ""), campus).catch(() => undefined),
         ),
       );
       await db.query("DELETE FROM live_class_recordings WHERE class_id = ?", [id]);
@@ -408,3 +431,22 @@ export async function POST(request: Request) {
     return json({ error: "The live class could not be saved." }, 500);
   }
 }
+
+/* The teacher app drives this door from the phone (header session, cross-
+   origin in the browser build), so the answers carry the mobile CORS rules
+   like the teacher portal does. The web console is same-origin and is
+   answered exactly as before. */
+async function readLive(request: Request) {
+  return corsResponse(request, await listLiveClasses(request));
+}
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request) ?? new Response(null, { status: 405 });
+}
+
+async function writeLive(request: Request) {
+  return corsResponse(request, await actOnLiveClasses(request));
+}
+
+export async function GET(request: Request) { return corsResponse(request,await readLive(request)); }
+export async function POST(request: Request) { return corsResponse(request,await writeLive(request)); }

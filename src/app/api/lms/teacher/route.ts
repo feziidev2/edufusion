@@ -1,3 +1,5 @@
+import { breakSummary, changeBreak, BreakConflict } from "@/lib/teacher-breaks";
+import { bulkSalaryShares, type SalaryAllocationLine } from "@/lib/payroll-allocation";
 import { NextResponse } from "next/server";
 import { corsPreflight, corsResponse } from "@/lib/cors";
 import { db, query } from "@/lib/db";
@@ -223,7 +225,7 @@ async function attendanceOf(className: string, sectionName: string, date: string
 async function checkInToday(staff: StaffRow | null) {
   if (!staff) return null;
   const rows = await query<Row>(
-    "SELECT status, check_in, check_out FROM staff_manual_attendance_log WHERE staff_id = ? AND attendance_date = ? ORDER BY id DESC LIMIT 1",
+    "SELECT status, check_in, check_out, break_minutes FROM staff_manual_attendance_log WHERE staff_id = ? AND attendance_date = ? ORDER BY id DESC LIMIT 1",
     [staff.id, todayKey()],
   );
   const row = rows[0];
@@ -242,6 +244,8 @@ async function checkInToday(staff: StaffRow | null) {
     status: text(row.status),
     checkIn: clockOf(row.check_in),
     checkOut: clockOf(row.check_out),
+    breakMinutes: num(row.break_minutes),
+    ...(await breakSummary(db, staff.id, todayKey())),
   };
 }
 
@@ -876,6 +880,37 @@ async function planView(staff: StaffRow | null, user: SessionUser) {
   };
 }
 
+async function selfAttendanceView(staff: StaffRow | null, params: URLSearchParams) {
+  const month = clean(params.get("month")) || todayKey().slice(0, 7);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return json({ error: "Choose a valid month." }, 400);
+  if (!staff) return json({ month, rows: [] });
+  const start = `${month}-01`;
+  const [manual, scans, biometric] = await Promise.all([
+    query<Row>(`SELECT attendance_date AS day, status, check_in, check_out, break_minutes, reason FROM staff_manual_attendance_log
+      WHERE staff_id=? AND attendance_date>=? AND attendance_date<DATE_ADD(?,INTERVAL 1 MONTH) ORDER BY id`, [staff.id, start, start]),
+    query<Row>(`SELECT DATE(scanned_at) AS day, MIN(CASE WHEN event_type='Arrival' THEN TIME(scanned_at) END) AS check_in,
+      MAX(CASE WHEN event_type='Departure' THEN TIME(scanned_at) END) AS check_out FROM staff_barcode_attendance_events
+      WHERE staff_id=? AND campus=? AND scanned_at>=? AND scanned_at<DATE_ADD(?,INTERVAL 1 MONTH) GROUP BY DATE(scanned_at)`, [staff.id, staff.campus, start, start]),
+    query<Row>(`SELECT punch_date AS day, MIN(CASE WHEN direction='In' THEN TIME(punch_at) END) AS check_in,
+      MAX(CASE WHEN direction='Out' THEN TIME(punch_at) END) AS check_out FROM attendance_punches
+      WHERE person_type='Staff' AND person_id=? AND campus=? AND source='Biometric' AND quality='Accepted'
+      AND punch_date>=? AND punch_date<DATE_ADD(?,INTERVAL 1 MONTH) GROUP BY punch_date`, [staff.id, staff.campus, start, start]),
+  ]);
+  const days = new Map<string, { date: string; status: string; checkIn: string; checkOut: string; note: string; breakMinutes: number }>();
+  for (const row of [...scans, ...biometric]) {
+    const date = pktDay(row.day);
+    const previous = days.get(date);
+    const ins = [previous?.checkIn, text(row.check_in).slice(0, 5)].filter(Boolean) as string[];
+    const outs = [previous?.checkOut, text(row.check_out).slice(0, 5)].filter(Boolean) as string[];
+    days.set(date, { date, status: "Present", checkIn: ins.sort()[0] || "", checkOut: outs.sort().at(-1) || "", note: "", breakMinutes: 0 });
+  }
+  for (const row of manual) {
+    const date = pktDay(row.day);
+    days.set(date, { date, status: text(row.status), checkIn: text(row.check_in).slice(0, 5), checkOut: text(row.check_out).slice(0, 5), note: text(row.reason), breakMinutes: num(row.break_minutes) });
+  }
+  return json({ month, rows: [...days.values()].sort((a, b) => b.date.localeCompare(a.date)) });
+}
+
 async function salaryView(staff: StaffRow | null, user: SessionUser) {
   const empty = {
     profile: await profileOf(staff, user),
@@ -885,26 +920,30 @@ async function salaryView(staff: StaffRow | null, user: SessionUser) {
   if (!staff) return empty;
   const [lines, structure] = await Promise.all([
     query<Row>(
-      `SELECT l.period, l.base_salary, l.allowances, l.overtime, l.attendance_deduction, l.loan_installment,
-              l.manual_adjustment, l.arrears, l.gross, l.deductions, l.net, l.status, r.payslip_issued
+      `SELECT l.id, l.run_id, l.period, l.base_salary, l.allowances, l.overtime, l.attendance_deduction, l.loan_installment,
+              l.manual_adjustment, l.arrears, l.gross, l.deductions, l.net, l.status, EXISTS(SELECT 1 FROM payslips ps WHERE ps.run_id=l.run_id AND ps.staff_id=l.staff_id) AS payslip_issued
          FROM payroll_lines l LEFT JOIN payroll_runs r ON r.id = l.run_id
-        WHERE l.staff_id = ? ORDER BY l.period DESC, l.id DESC LIMIT 12`,
+        WHERE l.staff_id = ? ORDER BY l.period DESC, l.id DESC`,
       [staff.id],
     ),
     query<Row>("SELECT * FROM salary_structures WHERE staff_id = ? ORDER BY id DESC LIMIT 1", [staff.id]),
   ]);
-  const presentDays = new Map<string, number>();
-  if (staff && lines[0]) {
-    const month = text(lines[0].period).slice(0, 7);
-    const counts = await query<Row>(
-      `SELECT status, COUNT(*) AS n FROM staff_manual_attendance_log
-        WHERE staff_id = ? AND DATE_FORMAT(attendance_date, '%Y-%m') = ? GROUP BY status`,
-      [staff.id, month],
-    );
-    for (const row of counts) presentDays.set(text(row.status), num(row.n));
-  }
+  const counts = await query<Row>(
+    "SELECT DATE_FORMAT(attendance_date, '%Y-%m') AS month, status, COUNT(*) AS n FROM staff_manual_attendance_log m WHERE staff_id=? AND id=(SELECT MAX(x.id) FROM staff_manual_attendance_log x WHERE x.staff_id=m.staff_id AND x.attendance_date=m.attendance_date) GROUP BY month,status",
+    [staff.id],
+  );
+  const payments = await query<Row>("SELECT run_id, amount, payment_date, created_by FROM payroll_payments WHERE staff_id=? ORDER BY payment_date DESC,id DESC", [staff.id]);
+  const allocationLines = await query<Row>(
+    "SELECT l.id AS lineId,l.run_id AS runId,l.net,(SELECT COALESCE(SUM(p.amount),0) FROM payroll_payments p WHERE p.run_id=l.run_id AND p.staff_id=l.staff_id) AS individualPaid,(SELECT COALESCE(SUM(p.amount),0) FROM payroll_payments p WHERE p.run_id=l.run_id AND p.staff_id IS NULL) AS runPaid FROM payroll_lines l WHERE l.run_id IN (SELECT own.run_id FROM payroll_lines own WHERE own.staff_id=?) ORDER BY l.id",
+    [staff.id],
+  );
+  const shares = bulkSalaryShares(allocationLines.map((l) => ({ lineId:num(l.lineId),runId:num(l.runId),net:text(l.net),individualPaid:text(l.individualPaid),runPaid:text(l.runPaid) })) as SalaryAllocationLine[]);
+  const countOf = (period: unknown, status: string) => num(counts.find((row) => text(row.month) === text(period).slice(0,7) && row.status === status)?.n);
   const money = (row: Row) => ({
+    id: num(row.id),
     period: text(row.period),
+    totalPaid: payments.filter((p) => num(p.run_id) === num(row.run_id)).reduce((sum, p) => sum + num(p.amount), 0) + (shares.get(num(row.id)) || 0),
+    payments: [...payments.filter((p) => num(p.run_id) === num(row.run_id)).map((p) => ({ amount: num(p.amount), date: pktDay(p.payment_date), paidBy: text(p.created_by) })), ...(shares.get(num(row.id)) ? [{ amount: shares.get(num(row.id)), date: "", paidBy: "School office (allocated payroll payment)" }] : [])],
     baseSalary: num(row.base_salary),
     allowances: num(row.allowances),
     overtime: num(row.overtime),
@@ -917,8 +956,9 @@ async function salaryView(staff: StaffRow | null, user: SessionUser) {
     net: num(row.net),
     status: text(row.status),
     payslipIssued: num(row.payslip_issued) === 1,
-    presentDays: presentDays.get("Present") || 0,
-    absentDays: presentDays.get("Absent") || 0,
+    presentDays: countOf(row.period, "Present"),
+    lateDays: countOf(row.period, "Late"),
+    absentDays: countOf(row.period, "Absent"),
   });
   return {
     profile: await profileOf(staff, user),
@@ -1391,26 +1431,26 @@ async function stampCheck(user: SessionUser, staff: StaffRow | null, kind: "chec
   if (!staff) return json({ error: "No staff record is linked to this account." }, 404);
   const date = todayKey();
   const now = `${timeFmt.format(new Date())}:00`;
-  const [existing] = await query<Row>(
-    "SELECT id, check_in FROM staff_manual_attendance_log WHERE staff_id = ? AND attendance_date = ? ORDER BY id DESC LIMIT 1",
-    [staff.id, date],
-  );
-  if (kind === "check-in" && existing) {
-    return json({ error: "You are already checked in today.", checkIn: await checkInToday(staff) }, 409);
-  }
-  if (kind === "check-out" && !existing) {
-    return json({ error: "Check in first, then check out at the end of the day." }, 409);
-  }
   const toSeconds = (clock: string) => {
     const [h = "0", m = "0", s = "0"] = clock.split(":");
     return Number(h) * 3600 + Number(m) * 60 + Number(s);
   };
   const shiftStart = 8 * 3600;
   const lateMinutes = kind === "check-in" ? Math.max(0, Math.floor((toSeconds(now) - shiftStart - 600) / 60)) : 0;
-  const status = kind === "check-in" ? (lateMinutes > 0 ? "Late" : "Present") : "Present";
+  let status = lateMinutes > 0 ? "Late" : "Present";
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
+    await connection.query("SELECT id FROM staff WHERE id=? FOR UPDATE",[staff.id]);
+    const [logs] = await connection.query("SELECT id,check_in,check_out,status,break_minutes FROM staff_manual_attendance_log WHERE staff_id=? AND attendance_date=? ORDER BY id DESC LIMIT 1 FOR UPDATE",[staff.id,date]);
+    const existing = (logs as Row[])[0];
+    if (kind === "check-in" && existing?.check_in) throw new BreakConflict("You are already checked in today.");
+    if (kind === "check-out" && (!existing?.check_in || existing.check_out)) throw new BreakConflict("Check-in is required, and you can check out only once.");
+    if (kind === "check-out") {
+      const summary = await breakSummary(connection,staff.id,date);
+      if (summary.activeBreak) throw new BreakConflict("Tap Break Out to end your break before checking out.");
+      status = text(existing.status) || "Present";
+    }
     if (kind === "check-in") {
       await connection.query(
         `INSERT INTO staff_manual_attendance_log (staff_id, attendance_date, status, check_in, break_minutes, reason, actor)
@@ -1418,7 +1458,9 @@ async function stampCheck(user: SessionUser, staff: StaffRow | null, kind: "chec
         [staff.id, date, status, now, user.name],
       );
     } else {
-      const worked = Math.max(0, Math.floor((toSeconds(now) - toSeconds(text(existing?.check_in) || now)) / 60));
+      const [latestRows] = await connection.query("SELECT break_minutes FROM staff_manual_attendance_log WHERE id=?",[existing.id]);
+      const breakMinutes = num((latestRows as Row[])[0]?.break_minutes);
+      const worked = Math.max(0, Math.floor((toSeconds(now) - toSeconds(text(existing.check_in) || now)) / 60) - breakMinutes);
       await connection.query(
         "UPDATE staff_manual_attendance_log SET check_out = ?, status = ? WHERE id = ?",
         [now, status, num(existing?.id)],
@@ -1459,11 +1501,29 @@ async function stampCheck(user: SessionUser, staff: StaffRow | null, kind: "chec
     return json({ ok: true, checkIn: await checkInToday(staff) });
   } catch (error) {
     await connection.rollback();
+    if (error instanceof BreakConflict) return json({ error: error.message }, 409);
     console.error("Teacher check stamp failed:", error);
     return json({ error: "The stamp could not be saved." }, 500);
   } finally {
     connection.release();
   }
+}
+
+async function stampBreak(user: SessionUser, staff: StaffRow | null, action: "break-start" | "break-end") {
+  if (!staff) return json({ error:"No staff record is linked to this account." },404);
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.query("SELECT id FROM staff WHERE id=? FOR UPDATE",[staff.id]);
+    await changeBreak(connection,staff.id,todayKey(),action,user.name);
+    await connection.commit();
+    return json({ ok:true,checkIn:await checkInToday(staff) });
+  } catch (error) {
+    await connection.rollback();
+    if (error instanceof BreakConflict) return json({ error:error.message },409);
+    console.error("Teacher break failed:",error);
+    return json({ error:"The break could not be saved. Please refresh and try again." },500);
+  } finally { connection.release(); }
 }
 
 /* -------------------------------------------------------------------- routes */
@@ -1480,7 +1540,7 @@ export async function POST(request: Request) {
   return corsResponse(request, await actOnTeacher(request));
 }
 
-async function gate() {
+async function gate(): Promise<{ error: Response } | { user: SessionUser; staff: StaffRow | null }> {
   const user = await getSessionUser();
   if (!user) return { error: json({ error: "Your session has expired. Please sign in again." }, 401) };
   if (user.role !== "staff" && user.role !== "admin") return { error: json({ error: "Teacher access required." }, 403) };
@@ -1504,6 +1564,7 @@ async function readTeacher(request: Request) {
       case "remark-detail": return await remarkDetailView(staff, user, params);
       case "plan": return json(await planView(staff, user));
       case "salary": return json(await salaryView(staff, user));
+      case "self-attendance": return await selfAttendanceView(staff, params);
       default: return json({ error: "Choose a valid teacher view." }, 400);
     }
   } catch (error) {
@@ -1525,6 +1586,8 @@ async function actOnTeacher(request: Request) {
       case "send-diary-whatsapp": return await sendDiaryWhatsApp(staff, user, body);
       case "save-marks": return await saveMarks(user, body);
       case "save-remark": return await saveRemark(user, staff, body);
+      case "break-start": return await stampBreak(user, staff, "break-start");
+      case "break-end": return await stampBreak(user, staff, "break-end");
       case "check-in": return await stampCheck(user, staff, "check-in");
       case "check-out": return await stampCheck(user, staff, "check-out");
       default: return json({ error: "Choose a valid teacher action." }, 400);

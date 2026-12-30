@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { corsPreflight, corsResponse } from "@/lib/cors";
 import { getSessionUser } from "@/lib/auth";
 import { campusFromCookie } from "@/lib/campus-scope";
 import type { SessionUser } from "@/lib/session";
@@ -25,6 +26,14 @@ async function scopedQuiz(q: QuizQuery, id: number, user: SessionUser, campus: s
 const staff = (user: SessionUser) => user.role === "admin" || user.role === "staff";
 
 export async function GET(request: Request) {
+  return corsResponse(request, await readManagement(request));
+}
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request) ?? new Response(null, { status: 405 });
+}
+
+async function readManagement(request: Request) {
   const user = await getSessionUser();
   if (!user) return quizResponse({ error: "Unauthorized" }, 401);
   if (!staff(user)) return quizResponse({ error: "Staff access is required." }, 403);
@@ -81,6 +90,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  return corsResponse(request, await writeManagement(request));
+}
+
+async function writeManagement(request: Request) {
   const user = await getSessionUser();
   if (!user) return quizResponse({ error: "Unauthorized" }, 401);
   if (!staff(user)) return quizResponse({ error: "Staff access is required." }, 403);

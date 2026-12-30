@@ -1,15 +1,34 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { PDFDocument } from "pdf-lib";
 import { getSessionUser } from "@/lib/auth";
+import {
+  moveStoredFileToCampus, readStoredFile, removeStoredFile, uploadCampusName, writeCampusFile,
+} from "@/lib/campus-storage";
 import { db } from "@/lib/db";
 import { MAX_CARD_IMAGE_BYTES, normalizeCardDesign } from "@/lib/student-card-design";
 
-const assetDirectory = path.join(process.cwd(), "storage", "student-card-designs");
 const uuid = /^[a-f0-9-]{36}$/i;
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+
+/** Once a design is saved for a campus, its front/back images move into that campus folder. */
+async function alignDesignAssetsWithCampus(campus: string, assetIds: string[]) {
+  const ids = assetIds.filter((assetId) => uuid.test(assetId));
+  if (!ids.length) return;
+  try {
+    const [rows] = await db.query(
+      `SELECT filename FROM student_card_design_assets WHERE id IN (${ids.map(() => "?").join(",")})`,
+      ids,
+    );
+    for (const row of rows as { filename: string }[]) {
+      if (/^[a-f0-9-]{36}\.(png|jpg)$/.test(row.filename)) {
+        await moveStoredFileToCampus(campus, ["student-card-designs"], row.filename);
+      }
+    }
+  } catch (error) {
+    console.error("Card design asset move failed:", error);
+  }
+}
 
 export async function GET(request: Request) {
   const user = await getSessionUser();
@@ -22,7 +41,7 @@ export async function GET(request: Request) {
     if (!asset || !/^[a-f0-9-]{36}\.(png|jpg)$/.test(asset.filename))
       return NextResponse.json({ error: "Image not found." }, { status: 404 });
     try {
-      const bytes = await readFile(path.join(assetDirectory, asset.filename));
+      const bytes = await readStoredFile(["student-card-designs"], asset.filename);
       return new Response(new Uint8Array(bytes), { headers: { "Content-Type": asset.mimeType, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
     } catch {
       return NextResponse.json({ error: "Image not found." }, { status: 404 });
@@ -65,15 +84,16 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Image must be at least 500×300 pixels and no more than 20 megapixels." }, { status: 400 });
       const id = randomUUID();
       const filename = `${id}.${extension}`;
-      await mkdir(assetDirectory, { recursive: true });
-      await writeFile(path.join(assetDirectory, filename), bytes, { flag: "wx" });
+      // The browser sends the design's campus; the cookie is the fallback.
+      const uploadCampus = clean(form?.get("campus"), 100) || (await uploadCampusName(request, user));
+      await writeCampusFile(uploadCampus, ["student-card-designs"], filename, bytes, { flag: "wx" });
       try {
         await db.query(
           "INSERT INTO student_card_design_assets (id,filename,mime_type,byte_size,width,height,uploaded_by) VALUES (?,?,?,?,?,?,?)",
           [id, filename, png ? "image/png" : "image/jpeg", bytes.length, image.width, image.height, user.name],
         );
       } catch (error) {
-        await unlink(path.join(assetDirectory, filename)).catch(() => {});
+        await removeStoredFile(["student-card-designs"], filename, uploadCampus).catch(() => {});
         throw error;
       }
       return NextResponse.json({ asset: { id, url: `/api/student-id-card-designs?asset=${id}`, width: image.width, height: image.height, size: bytes.length } }, { status: 201 });
@@ -103,6 +123,7 @@ export async function POST(request: Request) {
       [name, campus, JSON.stringify(layout), frontAssetId || null, backAssetId || null, user.name, id],
     );
     if (!(result as { affectedRows: number }).affectedRows) return NextResponse.json({ error: "Design not found." }, { status: 404 });
+    await alignDesignAssetsWithCampus(campus, [frontAssetId, backAssetId]);
     return NextResponse.json({ id });
   }
   const newId = randomUUID();
@@ -110,5 +131,6 @@ export async function POST(request: Request) {
     "INSERT INTO student_card_designs (id,name,campus,layout_json,front_asset_id,back_asset_id,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?)",
     [newId, name, campus, JSON.stringify(layout), frontAssetId || null, backAssetId || null, user.name, user.name],
   );
+  await alignDesignAssetsWithCampus(campus, [frontAssetId, backAssetId]);
   return NextResponse.json({ id: newId }, { status: 201 });
 }

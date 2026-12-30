@@ -5,7 +5,7 @@ import { query } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_MAX_AGE, createSessionToken, type SessionUser } from "@/lib/session";
 import { clientIpFrom, rateLimit, resetRateLimit } from "@/lib/rate-limit";
 
-type UserRow = { id: number; name: string; email: string; password_hash: string; role: string; locked_until?: Date | null; failed_login_attempts?: number };
+type UserRow = { id: number; name: string; email: string; password_hash: string; role: string; campus_id?: number | null; locked_until?: Date | null; failed_login_attempts?: number };
 
 // Guardians live in their own table, not in `users`. They get role "parent"
 // and a session with their own id, which /api/guardian-access uses to resolve
@@ -53,7 +53,7 @@ async function signIn(request: Request) {
   let guardian: GuardianRow | undefined;
   try {
     [user] = await query<UserRow>(
-      `SELECT id, name, email, password_hash, role, locked_until, failed_login_attempts
+      `SELECT id, name, email, password_hash, role, campus_id, locked_until, failed_login_attempts
        FROM users
        WHERE email = :email
        LIMIT 1`,
@@ -121,6 +121,32 @@ async function signIn(request: Request) {
   const session: SessionUser = user
     ? { id: user.id, name: user.name, email: user.email, role: user.role }
     : { id: guardian!.id, name: guardian!.full_name, email: guardian!.email, role: "parent" };
+
+  // Bind the session to the campus this account belongs to. A campus principal
+  // gets their single campus; staff carry the campuses granted to them. The
+  // main administrator has no campus_id and stays unrestricted.
+  if (user) {
+    if (user.campus_id) session.campusId = Number(user.campus_id);
+    try {
+      if (user.campus_id) {
+        const campuses = await query<{ name: string }>(
+          `SELECT name FROM campuses WHERE id = :id LIMIT 1`,
+          { id: Number(user.campus_id) },
+        );
+        if (campuses?.[0]?.name) session.campusName = String(campuses[0].name);
+      } else if (user.role === "staff") {
+        const grants = await query<{ name: string }>(
+          `SELECT c.name FROM campus_users cu JOIN campuses c ON c.id = cu.campus_id
+            WHERE cu.user_id = :id ORDER BY c.sort_order, c.name`,
+          { id: user.id },
+        );
+        const names = (grants ?? []).map((row) => String(row.name)).filter(Boolean);
+        if (names.length) session.campusNames = names;
+      }
+    } catch (error) {
+      console.error("Campus binding lookup failed:", error);
+    }
+  }
 
   if (guardian) {
     // Recorded so the Manage Accounts grid shows a real last-login instead of

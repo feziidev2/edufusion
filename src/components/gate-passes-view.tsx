@@ -23,12 +23,12 @@ import {
 import QRCode from "qrcode";
 import type { PageSpec } from "@/lib/data";
 import {
-  MetricStrip,
-  RosterRibbon,
-  StepRail,
-  StudentHero,
-  studentStyles,
-} from "@/components/student-management-ui";
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 import {
   REJECTION_REASONS,
   VALIDITY_WINDOWS,
@@ -470,31 +470,40 @@ export default function GatePassesView({ page }: { page: PageSpec }) {
     form.pickupAdultCnic.trim() && form.reason.trim() && expiryPreview;
 
   return (
-    <section className={`${studentStyles.page} gate-pass-page`}>
-      <StudentHero
+    <section className={`${staffStyles.page} gate-pass-page`}>
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={() => void load()} type="button"><RefreshCw size={15} />Refresh</button>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} onClick={() => { setGateOpen(true); setGateResult(null); setGateMessage(""); setGateCode(""); }} type="button">
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} onClick={() => { setGateOpen(true); setGateResult(null); setGateMessage(""); setGateCode(""); }} type="button">
             <QrCode size={15} />Gate Scanner
+          </button>
+          <button className={staffStyles.heroLink} disabled={loading} onClick={() => void load()} style={{ border: 0, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.55 : 1 }} type="button">
+            <RefreshCw size={15} />Refresh
           </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={counts.activeCount ? `${counts.activeCount} valid passes ready for collection` : "No active passes right now"}
-          people={passes.slice(0, 7).map((pass) => ({ name: pass.studentName }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={[
-        { label: "Valid Passes", value: counts.activeCount, detail: "Ready for collection", tone: "green", icon: <ShieldCheck size={18} /> },
-        { label: "Expired", value: counts.expiredCount, detail: "Past their pickup window", tone: "amber", icon: <Clock size={18} /> },
-        { label: "Collected", value: counts.usedCount, detail: "Exit recorded at the gate", tone: "blue", icon: <UserCheck size={18} /> },
-        { label: "Revoked", value: counts.revokedCount, detail: "Cancelled by the school", tone: "rose", icon: <ShieldX size={18} /> },
+      <StaffChannel
+        icon={<QrCode size={17} />}
+        tag={counts.activeCount ? `${counts.activeCount} Valid` : "None Active"}
+        tagOn={counts.activeCount > 0}
+        title="Gate pickup authorization"
+      >
+        {counts.activeCount
+          ? `${counts.activeCount} valid gate pass${counts.activeCount === 1 ? "" : "es"} ready for collection · Verify QR code or pass code at the exit gate.`
+          : "No active gate passes right now. Issue a new pass below with guardian CNIC and pickup window."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Valid Passes", value: counts.activeCount, icon: <ShieldCheck size={18} /> },
+        { label: "Expired", value: counts.expiredCount, icon: <Clock size={18} /> },
+        { label: "Collected", value: counts.usedCount, icon: <UserCheck size={18} /> },
+        { label: "Revoked", value: counts.revokedCount, icon: <ShieldX size={18} /> },
       ]} />
 
-      <StepRail active={slip ? 2 : 1} steps={["Issue pass", "Pass slip", "History"]} />
+      <StaffRail active={slip ? 2 : 1} steps={["Issue pass", "Pass slip", "History"]} />
 
       {error ? <div className="form-message error">{error}</div> : null}
       {message ? <div className="form-message saved">{message}</div> : null}

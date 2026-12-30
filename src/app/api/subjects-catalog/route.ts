@@ -1,25 +1,35 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { campusFromCookie } from "@/lib/campus-scope";
 
 const str = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const positiveId = (value: unknown) => { const n = Number(value); return Number.isInteger(n) && n > 0 ? n : null; };
 type Row = { id: number; name: string; code: string; classId: number | null; className: string | null; sectionId: number | null; sectionName: string | null; yearId: number | null; session: string | null; teacherId: number | null; teacher: string | null; requirement: "Compulsory" | "Elective"; weeklyPeriods: number; theory: number; practical: number; total: number; pass: number; status: "Active" | "Inactive"; effectiveDate: string | null; hasHistory: number };
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!(await getSessionUser())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const selectedCampus = campusFromCookie(request);
   try {
+    // Subjects themselves are a shared catalog; the class, section and teacher
+    // pickers follow the selected campus (shared classes stay available).
     const [subjects, classes, sections, years, teachers] = await Promise.all([
       db.query(`SELECT s.id,s.name,s.code,m.class_id AS classId,c.name AS className,m.section_id AS sectionId,sec.name AS sectionName,m.academic_year_id AS yearId,y.name AS session,m.teacher_staff_id AS teacherId,
         TRIM(CONCAT(st.first_name,' ',COALESCE(st.last_name,''))) AS teacher,s.requirement,s.weekly_periods AS weeklyPeriods,s.theory_marks AS theory,s.practical_marks AS practical,s.total_marks AS total,s.passing_marks AS pass,s.status,DATE_FORMAT(m.effective_date,'%Y-%m-%d') AS effectiveDate,
         (SELECT COUNT(*) FROM class_subjects cs WHERE cs.subject_id=s.id) AS hasHistory
         FROM subjects s LEFT JOIN subject_catalog_mappings m ON m.subject_id=s.id LEFT JOIN classes c ON c.id=m.class_id LEFT JOIN sections sec ON sec.id=m.section_id LEFT JOIN academic_years y ON y.id=m.academic_year_id LEFT JOIN staff st ON st.id=m.teacher_staff_id ORDER BY s.name,s.id`),
-      db.query("SELECT id,name FROM classes WHERE status='Active' AND archived_at IS NULL ORDER BY id"),
-      db.query("SELECT id,class_id AS classId,name,code FROM sections WHERE status='Active' ORDER BY class_id,name"),
+      db.query(`SELECT id,name FROM classes WHERE status='Active' AND archived_at IS NULL
+        ${selectedCampus ? "AND (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(management_details,'$.campus')),'') IN ('','All Campuses') OR JSON_UNQUOTE(JSON_EXTRACT(management_details,'$.campus')) = ?)" : ""}
+        ORDER BY id`, selectedCampus ? [selectedCampus] : []),
+      db.query(`SELECT s.id,s.class_id AS classId,s.name,s.code FROM sections s LEFT JOIN section_management m ON m.section_id=s.id
+        WHERE s.status='Active' ${selectedCampus ? "AND COALESCE(m.campus,'Main Campus') = ?" : ""}
+        ORDER BY s.class_id,s.name`, selectedCampus ? [selectedCampus] : []),
       db.query("SELECT id,name,status FROM academic_years ORDER BY status='Active' DESC,name DESC"),
-      db.query("SELECT s.id,TRIM(CONCAT(s.first_name,' ',COALESCE(s.last_name,''))) AS name,s.campus FROM staff s LEFT JOIN departments d ON d.id=s.department_id WHERE s.status NOT IN ('Resigned','Terminated') AND (s.designation REGEXP 'Teacher|Instructor|Lecturer|Professor|Faculty' OR d.name REGEXP 'Teacher|Instructor|Lecturer|Professor|Faculty') ORDER BY s.first_name,s.last_name"),
+      db.query(`SELECT s.id,TRIM(CONCAT(s.first_name,' ',COALESCE(s.last_name,''))) AS name,s.campus FROM staff s LEFT JOIN departments d ON d.id=s.department_id WHERE s.status NOT IN ('Resigned','Terminated') AND (s.designation REGEXP 'Teacher|Instructor|Lecturer|Professor|Faculty' OR d.name REGEXP 'Teacher|Instructor|Lecturer|Professor|Faculty')
+        ${selectedCampus ? "AND COALESCE(s.campus,'Main Campus') = ?" : ""}
+        ORDER BY s.first_name,s.last_name`, selectedCampus ? [selectedCampus] : []),
     ]);
-    return NextResponse.json({ subjects: (subjects[0] as Row[]).map((s) => ({ ...s, id: Number(s.id), classId: s.classId ? Number(s.classId) : null, sectionId: s.sectionId ? Number(s.sectionId) : null, yearId: s.yearId ? Number(s.yearId) : null, teacherId: s.teacherId ? Number(s.teacherId) : null, weeklyPeriods: Number(s.weeklyPeriods), theory: Number(s.theory), practical: Number(s.practical), total: Number(s.total), pass: Number(s.pass), status: s.status === "Active" ? "Active" : "Archived", hasHistory: Number(s.hasHistory) > 0 })), classes: classes[0], sections: sections[0], years: years[0], teachers: teachers[0] });
+    return NextResponse.json({ selectedCampus, subjects: (subjects[0] as Row[]).map((s) => ({ ...s, id: Number(s.id), classId: s.classId ? Number(s.classId) : null, sectionId: s.sectionId ? Number(s.sectionId) : null, yearId: s.yearId ? Number(s.yearId) : null, teacherId: s.teacherId ? Number(s.teacherId) : null, weeklyPeriods: Number(s.weeklyPeriods), theory: Number(s.theory), practical: Number(s.practical), total: Number(s.total), pass: Number(s.pass), status: s.status === "Active" ? "Active" : "Archived", hasHistory: Number(s.hasHistory) > 0 })), classes: classes[0], sections: sections[0], years: years[0], teachers: teachers[0] });
   } catch (error) {
     console.error("Subject catalog load failed:", error);
     return NextResponse.json({ error: "Subject catalog could not be loaded." }, { status: 500 });

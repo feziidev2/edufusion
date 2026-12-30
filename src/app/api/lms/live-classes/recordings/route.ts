@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUserFrom } from "@/lib/auth";
+import { corsPreflight, corsResponse } from "@/lib/cors";
+import { uploadCampusName } from "@/lib/campus-storage";
 import { db } from "@/lib/db";
 import {
   LIVE_RECORDING_MAX, LIVE_RECORDING_MAX_LABEL, LIVE_RECORDING_TYPES,
@@ -23,8 +25,8 @@ type Row = Record<string, unknown>;
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 
-export async function GET(request: Request) {
-  const user = await getSessionUser();
+async function listRecordings(request: Request) {
+  const user = await getSessionUserFrom(request);
   if (!user) return json({ error: "Unauthorized" }, 401);
 
   const classId = Number(new URL(request.url).searchParams.get("classId") || 0);
@@ -52,8 +54,8 @@ export async function GET(request: Request) {
   });
 }
 
-export async function POST(request: Request) {
-  const user = await getSessionUser();
+async function saveRecording(request: Request) {
+  const user = await getSessionUserFrom(request);
   if (!user) return json({ error: "Unauthorized" }, 401);
   if (!["admin", "teacher", "staff", "principal"].includes(String(user.role).toLowerCase())) {
     return json({ error: "Only staff can save a class recording." }, 403);
@@ -63,9 +65,12 @@ export async function POST(request: Request) {
   const classId = Number(params.get("classId") || 0);
   if (!classId) return json({ error: "Which class is this recording for?" }, 400);
 
-  const [classes] = await db.query("SELECT id, title, room_code FROM live_classes WHERE id = ? LIMIT 1", [classId]);
+  const [classes] = await db.query("SELECT id, title, room_code, campus FROM live_classes WHERE id = ? LIMIT 1", [classId]);
   const live = (classes as Row[])[0];
   if (!live) return json({ error: "That live class no longer exists." }, 404);
+
+  // The recording follows the live class's campus folder.
+  const campus = String(live.campus || "").trim() || (await uploadCampusName(request, user));
 
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared && declared > LIVE_RECORDING_MAX) {
@@ -75,7 +80,7 @@ export async function POST(request: Request) {
   let uploaded;
   try {
     uploaded = await streamUpload(request, {
-      directory: liveRecordingDirectory(),
+      directory: liveRecordingDirectory(campus),
       maxBytes: LIVE_RECORDING_MAX,
       allowedExtensions: LIVE_RECORDING_TYPES,
       tooLargeMessage: `That recording is larger than the ${LIVE_RECORDING_MAX_LABEL} limit.`,
@@ -87,7 +92,7 @@ export async function POST(request: Request) {
 
   const extension = (uploaded.filename.split(".").pop() ?? "").toLowerCase();
   const stored = `${randomUUID()}.${extension}`;
-  const target = path.join(liveRecordingDirectory(), stored);
+  const target = path.join(liveRecordingDirectory(campus), stored);
   try {
     await rename(uploaded.tempPath, target);
   } catch {
@@ -120,4 +125,18 @@ export async function POST(request: Request) {
     sizeLabel: liveRecordingSizeLabel(uploaded.size),
     url: `/api/lms/live-classes/recordings/${(result as { insertId: number }).insertId}`,
   });
+}
+
+/* This route sits outside the proxy (streamed uploads), so the teacher
+   app's header session and cross-origin browser build are answered here. */
+export async function GET(request: Request) {
+  return corsResponse(request, await listRecordings(request));
+}
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request) ?? new Response(null, { status: 405 });
+}
+
+export async function POST(request: Request) {
+  return corsResponse(request, await saveRecording(request));
 }

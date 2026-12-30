@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   BookOpen,
@@ -50,6 +50,7 @@ import {
   menuAncestors,
   menuContainsPath,
   menuItems,
+  menuTrailForPath,
   type MenuItem,
   pageForPath,
   PageSpec,
@@ -72,7 +73,15 @@ import {
   ViewToggle,
   studentStyles,
 } from "@/components/student-management-ui";
-import { useCampus } from "@/lib/campus-context";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
+import { useCampus, useCampusValue } from "@/lib/campus-context";
 import SchoolIdCard, { type IdCardStudent } from "@/components/school-id-card";
 import PrintButton from "@/components/print-button";
 import AdmitStudentWizard from "@/components/admit-student-wizard";
@@ -94,6 +103,7 @@ import TaskManagementView from "@/components/task-management-view";
 import StudentIdCardsView from "@/components/student-id-cards-view";
 import StaffIdCardsView from "@/components/staff-id-cards-view";
 import ParentAccountsView from "@/components/parent-accounts-view";
+import ParentAppLoginView from "@/components/parent-app-login-view";
 import ManageAccountsView from "@/components/manage-accounts-view";
 import AccountRequestsView from "@/components/account-requests-view";
 import GatePassesView from "@/components/gate-passes-view";
@@ -256,8 +266,10 @@ import NotificationsView from "@/components/notifications-view";
 import ClassesView from "@/components/classes-view";
 import SectionsView from "@/components/sections-view";
 import SubjectsManagementView from "@/components/subjects-management-view";
+import SyllabusManagementView from "@/components/syllabus-management-view";
 import AttendanceView from "@/components/attendance-view";
 import StaffAttendanceView from "@/components/staff-attendance-view";
+import HrManagementView from "@/components/hr-management-view";
 import BarcodeAttendanceView from "@/components/barcode-attendance-view";
 import BiometricAttendanceView from "@/components/biometric-attendance-view";
 import FacialRecognitionAttendanceView from "@/components/facial-recognition-attendance-view";
@@ -346,6 +358,9 @@ export default function EduFusionApp({ page, sessionRole, sessionUser, modules }
   // The signed-in user's role drives the sidebar; the page spec's role is only
   // a fallback for preview contexts with no session.
   const role = sessionRole ?? page.role;
+  // Switching campus remounts the screen below so every cookie-scoped API
+  // refetches for the newly selected campus.
+  const activeCampus = useCampusValue();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [rail, setRail] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
@@ -446,7 +461,18 @@ export default function EduFusionApp({ page, sessionRole, sessionUser, modules }
 
         <main className="main-area">
           <Topbar query={query} setQuery={setQuery} onMenu={() => setDrawerOpen(true)} onToggleRail={toggleRail} user={sessionUser} />
-          {page.path === "/dashboard" ? (
+          <Fragment key={activeCampus}>
+          {page.path === "/hr-management" || page.path === "/hr-management/overview" ? (
+            <HrManagementView modules={modules} />
+          ) : page.path === "/hr-management/attendance-approval" ? (
+            <StaffAttendanceView key={page.path} page={page} initialTab="Approval" />
+          ) : page.path === "/hr-management/payroll-approval" ? (
+            <GenerateSalaryView key={page.path} page={page} reviewOnly />
+          ) : page.path === "/hr-management/staff-leave-approval" ? (
+            <LeaveManagementView key={page.path} page={page} staffOnly />
+          ) : page.path === "/hr-management/attendance-reports" ? (
+            <AttendanceReportsView key={page.path} page={page} staffOnly />
+          ) : page.path === "/dashboard" ? (
             <DashboardView page={page} />
           ) : page.path === "/students/all" ? (
             <StudentsView page={page} />
@@ -510,6 +536,8 @@ export default function EduFusionApp({ page, sessionRole, sessionUser, modules }
             <TaskManagementView page={page} />
           ) : page.path === "/parent-accounts" ? (
             <ParentAccountsView page={page} />
+          ) : page.path === "/parent-accounts/mobile-app-login" ? (
+            <ParentAppLoginView />
           ) : page.path === "/parent-accounts/manage-accounts" ? (
             <ManageAccountsView page={page} />
           ) : page.path === "/parent-accounts/account-requests" ? (
@@ -830,6 +858,8 @@ export default function EduFusionApp({ page, sessionRole, sessionUser, modules }
             <SectionsView page={page} />
           ) : page.path === "/academics/subjects" ? (
             <SubjectsManagementView page={page} />
+          ) : page.path === "/academics/syllabus" ? (
+            <SyllabusManagementView page={page} />
           ) : page.path === "/attendance" ? (
             <AttendanceView page={page} />
           ) : page.path === "/manage-attendance/staff-attendance" ? (
@@ -886,6 +916,7 @@ export default function EduFusionApp({ page, sessionRole, sessionUser, modules }
           </section>
             </>
           )}
+          </Fragment>
         </main>
       </div>
     </div>
@@ -1180,33 +1211,37 @@ function StudentTransferTcView({ page }: { page: PageSpec }) {
   };
 
   return (
-    <section className={studentStyles.page}>
-      <StudentHero
+    <section className={staffStyles.page}>
+      <StaffHead
         actions={<>
-          <Link className={studentStyles.heroBtn} href="/students"><ChevronDown size={15} />Back to Students</Link>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={!selected.length || message?.status === "saving"} type="button" onClick={submitAction}><ShieldCheck size={15} />{message?.status === "saving" ? "Submitting…" : "Submit action"}</button>
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={!selected.length || message?.status === "saving"} type="button" onClick={submitAction}><ShieldCheck size={15} />{message?.status === "saving" ? "Submitting…" : "Submit action"}</button>
+          <Link className={staffStyles.heroLink} href="/students/all"><ChevronDown size={15} />All Students</Link>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={activeRows.length ? `${activeRows.length} active students ready for ${form.actionType}` : "No active students available"}
-          people={activeRows.slice(0, 7).map((row) => ({ name: row.name, photo: row.profilePhoto }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={page.metrics.map((metric, index) => ({
+      <StaffChannel
+        icon={<ShieldCheck size={17} />}
+        tag={`${form.actionType} Mode`}
+        title="Transfer & leaving register"
+      >
+        {activeRows.length
+          ? `${activeRows.length} active students ready for ${form.actionType} · Reason and destination are recorded for audit.`
+          : "No active students are currently available for transfer or leaving certificate."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={page.metrics.map((metric, index) => ({
         label: metric.label,
         value: index === 0 ? activeRows.length : index === 1 ? recent.filter((row) => row.actionType === "Transfer").length : index === 2 ? recent.filter((row) => row.actionType === "TC").length : metric.value,
-        detail: metric.detail,
-        tone: metric.tone === "green" ? "green" : metric.tone === "purple" ? "violet" : metric.tone === "orange" ? "amber" : "blue",
         icon: <Users size={18} />,
       }))} />
 
-      <StepRail active={selectedRows.length ? 2 : 1} steps={["Setup", "Select students", "Submit"]} />
+      <StaffRail active={selectedRows.length ? 2 : 1} steps={["Setup", "Select students", "Submit"]} />
 
-      <StudentPanel
-        aside={<Chip label="Selected" value={selectedRows.length} tone="teal" />}
+      <StaffPanel
+        controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{selectedRows.length} Selected</span>}
         step="01"
         subtitle="Choose the action, date and destination — the reason is kept on every record for audit."
         title="Transfer / TC setup"
@@ -1218,13 +1253,12 @@ function StudentTransferTcView({ page }: { page: PageSpec }) {
           <label><span>New School / Destination</span><input value={form.destinationSchool} onChange={(event) => update("destinationSchool", event.target.value)} placeholder="Destination school" /></label>
           <label><span>Reason</span><input value={form.reason} onChange={(event) => update("reason", event.target.value)} placeholder="Parent request, relocation..." /></label>
         </div>
-      </StudentPanel>
+      </StaffPanel>
 
-      <StudentPanel
-        aside={<>
-          <Chip label="Active" value={activeRows.length} tone="slate" />
-          <Chip label="Selected" value={selectedRows.length} tone="teal" />
-          <FilterButton onClick={toggleAll}>{allSelected ? "Clear all" : "Select all"}</FilterButton>
+      <StaffPanel
+        controls={<>
+          <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{activeRows.length} Active</span>
+          <button className={staffStyles.btn} onClick={toggleAll} type="button">{allSelected ? "Clear all" : "Select all"}</button>
           <ViewToggle
             onChange={setView}
             options={[
@@ -1234,7 +1268,6 @@ function StudentTransferTcView({ page }: { page: PageSpec }) {
             value={view}
           />
         </>}
-        flush
         step="02"
         subtitle="Select students, then submit the action."
         title="Student list"
@@ -1277,11 +1310,10 @@ function StudentTransferTcView({ page }: { page: PageSpec }) {
         </div>
         </div>
         )}
-      </StudentPanel>
+      </StaffPanel>
 
-      <StudentPanel
-        aside={<Chip label="Records" value={recent.length} tone="slate" />}
-        flush
+      <StaffPanel
+        controls={<span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{recent.length} Records</span>}
         step="03"
         subtitle="Latest submitted transfer and certificate records."
         title="Recent transfer / TC"
@@ -1289,7 +1321,7 @@ function StudentTransferTcView({ page }: { page: PageSpec }) {
         {recent.length ? <div className="table-wrap transfer-history"><table><thead><tr><th>Student</th><th>Admission No</th><th>Class</th><th>Action</th><th>Date</th><th>Destination</th><th>Reason</th><th>Actions</th></tr></thead><tbody>
           {recent.map((row) => <tr key={row.id}><td>{row.studentName}</td><td>{row.admissionNo}</td><td>{row.grade} - {row.section}</td><td>{row.actionType}</td><td>{row.actionDate}</td><td>{row.destinationSchool || "-"}</td><td>{row.reason || "-"}</td><td className="transfer-actions"><button className="icon-btn" type="button" aria-label={`Actions for ${row.studentName}`} aria-expanded={openMenu === row.id} onClick={() => setOpenMenu(openMenu === row.id ? null : row.id)}><MoreHorizontal size={16} /></button>{openMenu === row.id ? <div className="transfer-menu"><button type="button" onClick={() => openDetail(row, "view")}><Eye size={14} /> View details</button><button type="button" onClick={() => openDetail(row, "edit")}><Pencil size={14} /> Edit record</button><button type="button" onClick={() => openDetail(row, "print")}><Printer size={14} /> Print {row.actionType}</button></div> : null}</td></tr>)}
         </tbody></table></div> : <div className="empty">No transfer or TC records yet.</div>}
-      </StudentPanel>
+      </StaffPanel>
       {detail ? <div className="modal-backdrop transfer-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetail(null); }}><div className="modal-card" role="dialog" aria-modal="true" aria-label={`${detail.actionType} record for ${detail.studentName}`}>
         <div className="modal-heading"><h2>{detailMode === "edit" ? "Edit Transfer / TC" : detailMode === "print" ? `${detail.actionType} Document` : "Transfer / TC Details"}</h2><button className="icon-btn" type="button" aria-label="Close" onClick={() => setDetail(null)}><X size={17} /></button></div>
         {detailError ? <div className="form-message error">{detailError}</div> : null}
@@ -1389,39 +1421,43 @@ function StudentPromotionView({ page }: { page: PageSpec }) {
   };
 
   return (
-    <section className={studentStyles.page}>
-      <StudentHero
+    <section className={staffStyles.page}>
+      <StaffHead
         actions={<>
-          <Link className={studentStyles.heroBtn} href="/students"><ChevronDown size={15} />Back to Students</Link>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={!selected.length || busy} type="button" onClick={promoteSelected}><RefreshCw size={15} />{busy ? "Promoting…" : "Promote Selected"}</button>
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={!selected.length || busy} type="button" onClick={promoteSelected}><RefreshCw size={15} />{busy ? "Promoting…" : "Promote Selected"}</button>
+          <Link className={staffStyles.heroLink} href="/students/all"><ChevronDown size={15} />All Students</Link>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={visibleRows.length ? `${visibleRows.length} students eligible for ${filters.targetYear}` : "No eligible students for this session"}
-          people={visibleRows.slice(0, 7).map((row) => ({ name: row.name, photo: row.profilePhoto }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
+      <StaffChannel
+        icon={<GraduationCap size={17} />}
+        tag={filters.targetYear}
+        title="Session promotion policy"
+      >
+        {visibleRows.length
+          ? `${visibleRows.length} eligible students ready for ${filters.targetYear} · Admission numbers stay permanent across promotions.`
+          : "No eligible students match the selected class and section filters."}
+      </StaffChannel>
+
       {notice ? (
-        <div className={studentStyles.toast}>
+        <div className={`${staffStyles.toast} ${notice.kind === "error" ? staffStyles.toastBad : ""}`}>
           <span>{notice.text}</span>
         </div>
       ) : null}
 
-      <MetricStrip metrics={page.metrics.map((metric, index) => ({
+      <StaffMetrics metrics={page.metrics.map((metric, index) => ({
         label: metric.label,
         value: index === 0 ? visibleRows.length : index === 2 ? promoted.length : metric.value,
-        detail: metric.detail,
-        tone: metric.tone === "green" ? "green" : metric.tone === "purple" ? "violet" : metric.tone === "orange" ? "amber" : "blue",
         icon: <GraduationCap size={18} />,
       }))} />
 
-      <StepRail active={selectedRows.length ? 2 : 1} steps={["Sessions", "Select students", "Promote"]} />
+      <StaffRail active={selectedRows.length ? 2 : 1} steps={["Sessions", "Select students", "Promote"]} />
 
-      <StudentPanel
-        aside={<Chip label="Selected" value={selectedRows.length} tone="teal" />}
+      <StaffPanel
+        controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{selectedRows.length} Selected</span>}
         step="01"
         subtitle="Choose the source session, the class and section to work on, and where the students should land."
         title="Promotion setup"
@@ -1436,13 +1472,12 @@ function StudentPromotionView({ page }: { page: PageSpec }) {
           Destination session: <strong>{filters.targetYear}</strong> — the student&apos;s class follows the promotion and their
           admission number never changes.
         </p>
-      </StudentPanel>
+      </StaffPanel>
 
-      <StudentPanel
-        aside={<>
-          <Chip label="Rows" value={visibleRows.length} tone="slate" />
-          <Chip label="Selected" value={selectedRows.length} tone="teal" />
-          <FilterButton onClick={toggleAll}>{allVisibleSelected ? "Clear all" : "Select all"}</FilterButton>
+      <StaffPanel
+        controls={<>
+          <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{visibleRows.length} Rows</span>
+          <button className={staffStyles.btn} onClick={toggleAll} type="button">{allVisibleSelected ? "Clear all" : "Select all"}</button>
           <ViewToggle
             onChange={setView}
             options={[
@@ -1452,7 +1487,6 @@ function StudentPromotionView({ page }: { page: PageSpec }) {
             value={view}
           />
         </>}
-        flush
         step="02"
         subtitle={`Review students, select eligible records, then promote to ${filters.targetYear}.`}
         title="Promotion sheet"
@@ -1502,7 +1536,7 @@ function StudentPromotionView({ page }: { page: PageSpec }) {
         </div>
         </div>
         )}
-      </StudentPanel>
+      </StaffPanel>
     </section>
   );
 }
@@ -1695,11 +1729,16 @@ function SidebarNav({ onNavigate, search, granted, rail }: { onNavigate: () => v
   const searchTerm = search.trim().toLocaleLowerCase();
   // Only the sections this account may open are listed.
   const visibleItems = useMemo(() => filterMenuByAccess(menuItems, granted ?? null), [granted]);
+  const visibleLinks = useMemo(() => {
+    const hrefs = new Set<string>();
+    const collect = (items: MenuItem[]) => items.forEach(item => { hrefs.add(item.href); if (item.children) collect(item.children); });
+    collect(visibleItems);
+    return hrefs;
+  }, [visibleItems]);
   const searchResults = searchTerm
     ? menuSearchEntries
         .filter(({ item, parents }) => {
-          const section = parents[0] ?? item.label;
-          if (granted && section !== "Dashboard" && !granted.includes(section)) return false;
+          if (!visibleLinks.has(item.href)) return false;
           return `${item.label} ${parents.join(" ")}`.toLocaleLowerCase().includes(searchTerm);
         })
         .sort((a, b) => {
@@ -1989,21 +2028,7 @@ function Topbar({ query, setQuery, onMenu, onToggleRail, user }: { query: string
 
   // Breadcrumb trail: the menu labels that lead to the open page.
   const trail = useMemo(() => {
-    const walk = (items: MenuItem[]): string[] => {
-      for (const item of items) {
-        const hit = item.href === pathname || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
-        if (hit) return [item.label];
-        const deeper = walk(item.children ?? []);
-        if (deeper.length) {
-          // A group may contain a page with the same label (e.g. "Staff
-          // Management" > "Staff Management") — collapse the repeat so the
-          // breadcrumb doesn't show the same crumb twice.
-          return deeper[0] === item.label ? deeper : [item.label, ...deeper];
-        }
-      }
-      return [];
-    };
-    const found = walk(menuItems);
+    const found = menuTrailForPath(pathname);
     if (found.length) return found;
     // Not every route sits in the menu tree — fall back to the page title.
     const page = pageForPath(pathname);

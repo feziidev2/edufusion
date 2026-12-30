@@ -31,7 +31,7 @@ async function nextInquiryNo(conn: Awaited<ReturnType<typeof db.getConnection>>)
  *
  * Creating an application only reaches 'Application Started'. This promotion
  * runs on every read so an inquiry flips to 'Converted' exactly when its
- * linked application becomes an actual Active student â€” never sooner, and
+ * linked application becomes an actual Active student — never sooner, and
  * with no background job to keep in sync.
  */
 async function syncConvertedInquiries(conn: Awaited<ReturnType<typeof db.getConnection>>) {
@@ -41,9 +41,9 @@ async function syncConvertedInquiries(conn: Awaited<ReturnType<typeof db.getConn
 
 
 /**
- * GET /api/admission-inquiries                â€” list with q/stage/source/officer filters.
- * GET /api/admission-inquiries?summary=1      â€” dynamic badge + officer dashboard counts.
- * GET /api/admission-inquiries?overdue=1      â€” inquiries past their follow-up time.
+ * GET /api/admission-inquiries                — list with q/stage/source/officer filters.
+ * GET /api/admission-inquiries?summary=1      — dynamic badge + officer dashboard counts.
+ * GET /api/admission-inquiries?overdue=1      — inquiries past their follow-up time.
  */
 export async function GET(request: Request) {
   if (!(await getSessionUser())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -142,7 +142,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** POST /api/admission-inquiries â€” front-desk intake for a walk-in / phone parent. */
+/** POST /api/admission-inquiries — front-desk intake for a walk-in / phone parent. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -1,11 +1,10 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
-import path from "node:path";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { findStoredFile } from "@/lib/campus-storage";
 import { db } from "@/lib/db";
-import { liveRecordingDirectory } from "@/lib/live-recordings";
 
 /**
  * Download a live class recording. Staff only — the file is never served from
@@ -27,7 +26,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   }
 
   const [rows] = await db.query(
-    "SELECT id, file_name, stored_name, mime, size_bytes FROM live_class_recordings WHERE id = ? LIMIT 1",
+    `SELECT r.id, r.file_name, r.stored_name, r.mime, r.size_bytes, c.campus AS campus
+       FROM live_class_recordings r
+       LEFT JOIN live_classes c ON c.id = r.class_id
+      WHERE r.id = ? LIMIT 1`,
     [recordingId],
   );
   const row = (rows as Row[])[0];
@@ -38,7 +40,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ error: "That recording file is not valid." }, { status: 400 });
   }
 
-  const filePath = path.join(liveRecordingDirectory(), stored);
+  const filePath = await findStoredFile(["live-recordings"], stored, String(row.campus || ""));
+  if (!filePath) {
+    return NextResponse.json({ error: "The recording file is missing from the server." }, { status: 404 });
+  }
   let size = Number(row.size_bytes || 0);
   try {
     const info = await stat(filePath);

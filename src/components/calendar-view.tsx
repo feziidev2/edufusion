@@ -417,7 +417,7 @@ export default function CalendarView({ page }: { page: PageSpec }) {
       </section>
 
       <section className="cal-stats">
-        {loading ? <span className="cal-loading">Loading the calendarâ€¦</span> : null}
+        {loading ? <span className="cal-loading">Loading the calendar…</span> : null}
         {[
           { label: "Events", value: data?.counts.total ?? 0, tone: "blue" },
           { label: "Holidays", value: data?.counts.holidays ?? 0, tone: "red" },
@@ -506,7 +506,7 @@ export default function CalendarView({ page }: { page: PageSpec }) {
                         >
                           <b>{event.title}</b>
                           <span>
-                            {event.allDay ? "All day" : `${event.startTime} - ${event.endTime}`} Ã‚Â· {event.campus}
+                            {event.allDay ? "All day" : `${event.startTime} - ${event.endTime}`} Ã‚· {event.campus}
                           </span>
                           {event.visibility === "Staff Only" ? <em>Staff only</em> : null}
                         </button>
@@ -649,7 +649,7 @@ export default function CalendarView({ page }: { page: PageSpec }) {
                         Timetable: {timetable.className} - {timetable.sectionName}
                       </b>
                       <span>
-                        {timetable.shift} Ã‚Â· live from {timetable.effectiveFrom || "not set"} Ã‚Â· v{timetable.versionNo}
+                        {timetable.shift} Ã‚· live from {timetable.effectiveFrom || "not set"} Ã‚· v{timetable.versionNo}
                       </span>
                     </a>
                   ))

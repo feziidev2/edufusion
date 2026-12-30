@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Archive,
   Building2,
   CalendarClock,
   CheckCircle2,
   FileSpreadsheet,
   FileText,
   Globe2,
+  KeyRound,
+  Copy,
   MapPin,
   Pencil,
   Plus,
@@ -55,6 +58,8 @@ type Campus = {
   contactPhone: string;
   contactEmail: string;
   principal: string;
+  principalEmail: string;
+  principalUserId: number | null;
   status: string;
   sortOrder: number;
   createdAt: string;
@@ -76,7 +81,9 @@ type Stats = {
   assignedUsers: number;
 };
 
-type Payload = { canEdit: boolean; campuses: string[]; records: Campus[]; stats: Stats };
+type Payload = { canEdit: boolean; isCampusPrincipal?: boolean; campuses: string[]; records: Campus[]; stats: Stats };
+
+type GeneratedCredentials = { name: string; email: string; password: string; campus: string };
 
 type Draft = {
   id: number | null;
@@ -87,6 +94,7 @@ type Draft = {
   contactPhone: string;
   contactEmail: string;
   principal: string;
+  principalEmail: string;
   status: string;
   sortOrder: number;
   allowedUserIds: number[];
@@ -116,6 +124,7 @@ const EMPTY: Draft = {
   contactPhone: "",
   contactEmail: "",
   principal: "",
+  principalEmail: "",
   status: "Active",
   sortOrder: 0,
   allowedUserIds: [],
@@ -158,6 +167,9 @@ export default function CampusesView({ page }: { page: PageSpec }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [canEdit, setCanEdit] = useState(false);
+  const [isCampusPrincipal, setIsCampusPrincipal] = useState(false);
+  const [credentials, setCredentials] = useState<GeneratedCredentials | null>(null);
+  const credentialsRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<Toast | null>(null);
@@ -185,6 +197,7 @@ export default function CampusesView({ page }: { page: PageSpec }) {
       setRecords(Array.isArray(payload.records) ? payload.records : []);
       if (payload.stats) setStats(payload.stats);
       setCanEdit(Boolean(payload.canEdit));
+      setIsCampusPrincipal(Boolean(payload.isCampusPrincipal));
     } catch (err) {
       setError(err instanceof Error ? err.message : "The campus registry could not be loaded.");
     } finally {
@@ -258,6 +271,7 @@ export default function CampusesView({ page }: { page: PageSpec }) {
       contactPhone: row.contactPhone,
       contactEmail: row.contactEmail,
       principal: row.principal,
+      principalEmail: row.principalEmail ?? "",
       status: row.status,
       sortOrder: row.sortOrder,
       allowedUserIds: row.allowedUserIds,
@@ -278,17 +292,32 @@ export default function CampusesView({ page }: { page: PageSpec }) {
     setFormError("");
     setBusy("save");
     try {
+      let generatedCredentials: GeneratedCredentials | null = null;
       if (draft.id !== null) {
         await api(`/api/campuses/${draft.id}`, { method: "PUT", body: JSON.stringify(draft) });
         notify(`Campus "${draft.name}" updated.`);
       } else {
-        await api("/api/campuses", { method: "POST", body: JSON.stringify(draft) });
-        notify(`Campus "${draft.name}" created.`);
+        const created = await api("/api/campuses", { method: "POST", body: JSON.stringify(draft) });
+        const generated = created.principal as { name?: string; email?: string; password?: string } | undefined;
+        if (generated?.email && generated.password) {
+          generatedCredentials = {
+            name: generated.name || `${draft.name} Principal`,
+            email: generated.email,
+            password: generated.password,
+            campus: draft.name,
+          };
+          notify(`Campus "${draft.name}" created. Principal login ${generated.email} generated.`);
+        } else {
+          notify(`Campus "${draft.name}" created.`);
+        }
       }
       setDraft(EMPTY);
       // Re-read the switcher so the new campus is selectable right away.
       notifyCampusListChanged();
       await load(true);
+      // Show the one-time credentials only after the list has settled so the
+      // generated panel is scrolled into view at its final position.
+      if (generatedCredentials) setCredentials(generatedCredentials);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "The campus could not be saved.");
     } finally {
@@ -327,6 +356,44 @@ export default function CampusesView({ page }: { page: PageSpec }) {
       notify(failure.message || "The campus could not be archived.", "bad");
     } finally {
       setBusy(null);
+    }
+  };
+
+  /** Permanently removes an empty campus (and its principal login). */
+  const remove = async (row: Campus) => {
+    const ok = window.confirm(
+      `Permanently delete "${row.name}"?\n\nThis removes the campus and its principal login. It cannot be undone. Campuses with existing records cannot be deleted — archive those instead.`,
+    );
+    if (!ok) return;
+    setBusy(`delete-${row.id}`);
+    try {
+      await api(`/api/campuses/${row.id}?permanent=1`, { method: "DELETE" });
+      if (draft.id === row.id) setDraft(EMPTY);
+      if (selectedCampus === row.name) persistCampus("");
+      notifyCampusListChanged();
+      notify(`"${row.name}" permanently deleted.`);
+      await load(true);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "The campus could not be deleted.", "bad");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // The form sits below the fold; bring the freshly generated principal login
+  // into view the moment a campus is created so it is never missed.
+  useEffect(() => {
+    if (credentials) credentialsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [credentials]);
+
+  const copyCredentials = async () => {
+    if (!credentials) return;
+    const text = `Principal login (${credentials.campus})\nName: ${credentials.name}\nEmail: ${credentials.email}\nPassword: ${credentials.password}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      notify("Principal credentials copied.");
+    } catch {
+      notify("Copy failed. Select and copy the credentials manually.", "bad");
     }
   };
 
@@ -432,7 +499,32 @@ export default function CampusesView({ page }: { page: PageSpec }) {
 
       {error ? <div className={styles.notice} role="alert">{error}</div> : null}
       {!canEdit && !loading && !error ? (
-        <div className={styles.notice}>You can read the registry. Only admins can add, change or archive a campus.</div>
+        <div className={styles.notice}>
+          {isCampusPrincipal
+            ? "You can view your campus record. Only the main administrator can add, change or archive a campus."
+            : "You can read the registry. Only admins can add, change or archive a campus."}
+        </div>
+      ) : null}
+
+      {credentials ? (
+        <div className={local.credentials} ref={credentialsRef} role="status">
+          <div className={local.credentialsHead}>
+            <span className={local.credentialsIcon}><KeyRound size={16} /></span>
+            <div>
+              <b>Principal login generated for {credentials.campus}</b>
+              <small>Share these credentials with the principal. This password is shown only once.</small>
+            </div>
+          </div>
+          <dl className={local.credentialsGrid}>
+            <div><dt>Name</dt><dd>{credentials.name}</dd></div>
+            <div><dt>Email</dt><dd>{credentials.email}</dd></div>
+            <div><dt>Password</dt><dd>{credentials.password}</dd></div>
+          </dl>
+          <div className={local.credentialsActions}>
+            <button className={styles.miniBtn} onClick={() => void copyCredentials()} type="button"><Copy size={13} /> Copy credentials</button>
+            <button className={styles.miniBtn} onClick={() => setCredentials(null)} type="button"><X size={13} /> Dismiss</button>
+          </div>
+        </div>
       ) : null}
 
       <div className={tabulation.metrics} aria-label="Campus summary">
@@ -509,6 +601,11 @@ export default function CampusesView({ page }: { page: PageSpec }) {
                       <div className={local.rowInfo}>
                         <strong>{row.name}</strong>
                         <small>{row.address || "No address recorded"} · {row.timezone}</small>
+                        <small className={local.principalLine}>
+                          <KeyRound size={11} />
+                          {row.principal || "No principal named"}
+                          {row.principalEmail ? ` · ${row.principalEmail}` : ""}
+                        </small>
                       </div>
                     </div>
 
@@ -545,7 +642,18 @@ export default function CampusesView({ page }: { page: PageSpec }) {
                           title="Archive the campus (history is retained)"
                           type="button"
                         >
-                          <Trash2 size={13} /> Archive
+                          <Archive size={13} /> Archive
+                        </button>
+                      ) : null}
+                      {canEdit ? (
+                        <button
+                          className={`${styles.miniBtn} ${local.dangerBtn}`}
+                          disabled={busy === `delete-${row.id}`}
+                          onClick={() => void remove(row)}
+                          title="Permanently delete the campus (only when no records reference it)"
+                          type="button"
+                        >
+                          <Trash2 size={13} /> Delete
                         </button>
                       ) : null}
                     </div>
@@ -691,6 +799,22 @@ export default function CampusesView({ page }: { page: PageSpec }) {
               </select>
             </label>
           </div>
+
+          <label className={local.field}>
+            <span>Principal login email</span>
+            <input
+              className={local.input}
+              disabled
+              placeholder="Generated automatically when the campus is created"
+              readOnly
+              value={editing ? draft.principalEmail : ""}
+            />
+            <small>
+              {editing
+                ? "The principal signs in with this email and can only access this campus."
+                : "A unique login email and password are generated when you create the campus."}
+            </small>
+          </label>
 
           <label className={local.field}>
             <span>Sort order</span>

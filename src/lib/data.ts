@@ -1,3 +1,4 @@
+import { HR_WORKFLOWS, hrWorkflowForPath } from "@/lib/hr-navigation";
 import {
   Activity,
   Award,
@@ -76,6 +77,7 @@ export type PageSpec = {
  * explicit `href` maps a menu entry onto a screen that already exists.
  */
 export type MenuItem = {
+  accessSection?: string;
   label: string;
   href: string;
   badge?: number;
@@ -84,6 +86,7 @@ export type MenuItem = {
 };
 
 type RawMenuItem = {
+  accessSection?: string;
   label: string;
   href?: string;
   badge?: number;
@@ -102,6 +105,7 @@ function buildMenu(items: RawMenuItem[], parentHref = ""): MenuItem[] {
   return items.map((item) => {
     const href = item.href ?? `${parentHref}/${slugify(item.label)}`;
     return {
+      accessSection: item.accessSection,
       label: item.label,
       href,
       badge: item.badge,
@@ -148,6 +152,7 @@ const rawMenu: RawMenuItem[] = [
     icon: User,
     children: [
       { label: "Manage Accounts", href: "/parent-accounts/manage-accounts" },
+      { label: "Parent Mobile App Login", href: "/parent-accounts/mobile-app-login" },
       { label: "Account Requests", href: "/parent-accounts/account-requests" },
       { label: "Print Gate Passes", href: "/parent-accounts/print-gate-passes" },
       { label: "Print Dues Report", href: "/parent-accounts/print-dues-report" },
@@ -155,13 +160,12 @@ const rawMenu: RawMenuItem[] = [
     ],
   },
   {
-    label: "Staff Management",
+    label: "HR Management",
+    href: "/hr-management",
     icon: Users,
     children: [
-      { label: "Staff Management", href: "/hr" },
-      { label: "Departments", href: "/hr/departments" },
-      { label: "Staff Birthdays", href: "/staff-management/staff-birthdays" },
-      { label: "Job Inquiries / CV Bank", href: "/staff-management/job-inquiries-cv-bank" },
+      { label: "HR Overview", href: "/hr-management/overview", accessSection: "HR Management" },
+      ...HR_WORKFLOWS,
     ],
   },
   { label: "Task Management", href: "/task-management", icon: CheckCircle2 },
@@ -170,7 +174,6 @@ const rawMenu: RawMenuItem[] = [
     icon: IdCard,
     children: [
       { label: "Print Student Cards", href: "/students/id-cards" },
-      { label: "Print Staff Cards", href: "/id-card-printing/print-staff-cards" },
     ],
   },
   { label: "Accountants", href: "/accountants", icon: WalletCards },
@@ -184,12 +187,12 @@ const rawMenu: RawMenuItem[] = [
     ],
   },
   { label: "Manage Subjects", href: "/academics/subjects", icon: BookOpen },
+  { label: "Syllabus", href: "/academics/syllabus", icon: BookOpen },
   {
     label: "Manage Attendance",
     icon: ClipboardCheck,
     children: [
       { label: "Students Attendance", href: "/attendance" },
-      { label: "Staff Attendance" },
       { label: "Barcode Attendance" },
       { label: "Biometric Attendance" },
       { label: "Facial Recog. Attendance" },
@@ -283,25 +286,6 @@ const rawMenu: RawMenuItem[] = [
     ],
   },
   {
-    label: "Salary & Loan Management",
-    icon: WalletCards,
-    children: [
-      { label: "Generate Salary" },
-      { label: "Manage Salaries" },
-      { label: "Loan Management" },
-      {
-        label: "Generate Salary Increment",
-        children: [{ label: "By Percentage" }, { label: "By Amount" }],
-      },
-      {
-        label: "Generate Salary Decrement",
-        children: [{ label: "By Percentage" }, { label: "By Amount" }],
-      },
-      { label: "Salary Settings" },
-      { label: "Salary & Loan Reports" },
-    ],
-  },
-  {
     label: "Reporting Area",
     href: "/reports",
     icon: BarChart3,
@@ -316,7 +300,6 @@ const rawMenu: RawMenuItem[] = [
       { label: "Accounts Summary Report" },
       { label: "Detailed Income Report" },
       { label: "Detailed Expense Report" },
-      { label: "Staff Salary Report" },
       { label: "Find A Balance Sheet" },
       { label: "Admission Date Report" },
     ],
@@ -428,7 +411,7 @@ const rawMenu: RawMenuItem[] = [
   {
     label: "Certification",
     icon: Award,
-    children: [{ label: "Student Certificates" }, { label: "Staff Certificates" }],
+    children: [{ label: "Student Certificates" }],
   },
   { label: "Leave Management", icon: CalendarDays, badge: 3 },
   {
@@ -436,7 +419,6 @@ const rawMenu: RawMenuItem[] = [
     icon: Send,
     children: [
       { label: "SMS To Parents" },
-      { label: "SMS To Staff" },
       { label: "SMS To Specific Number" },
       { label: "Sent SMS History" },
     ],
@@ -446,7 +428,6 @@ const rawMenu: RawMenuItem[] = [
     icon: Bell,
     children: [
       { label: "Notification To Parents" },
-      { label: "Notification To Staff" },
       { label: "Notification To Students" },
       { label: "Sent Notifications History" },
     ],
@@ -456,7 +437,6 @@ const rawMenu: RawMenuItem[] = [
     icon: MessageSquare,
     children: [
       { label: "Message To Parents" },
-      { label: "Message To Staff" },
       { label: "Sent Messages History" },
     ],
   },
@@ -481,7 +461,7 @@ const rawMenu: RawMenuItem[] = [
   {
     label: "Website Management",
     icon: Globe,
-    children: [{ label: "General & Gallery Settings" }, { label: "Classes To Show" }],
+    children: [{ label: "General & Gallery Settings", href: "/website-management/general-gallery-settings" }, { label: "Classes To Show" }],
   },
   { label: "Academics & Courses", href: "/academics", icon: GraduationCap },
   { label: "Cards & Wallet", icon: CreditCard },
@@ -533,6 +513,20 @@ export function menuContainsPath(path: string, item: MenuItem): boolean {
   return (item.children ?? []).some((child) => menuContainsPath(path, child));
 }
 
+/** Prefer the most specific submenu when old URLs sit under another leaf. */
+export function menuTrailForPath(path: string): string[] {
+  const matches: { href: string; labels: string[] }[] = [];
+  const walk = (items: MenuItem[], parents: string[] = []) => {
+    for (const item of items) {
+      const labels = [...parents, item.label];
+      if (path === item.href || (item.href !== "/dashboard" && path.startsWith(item.href + "/"))) matches.push({href:item.href,labels});
+      if (item.children) walk(item.children,labels);
+    }
+  };
+  walk(menuItems);
+  return matches.sort((a,b)=>b.href.length-a.href.length)[0]?.labels ?? [];
+}
+
 export const portalNav = {
   teacher: ["Dashboard", "My Classes", "Student Performance", "Attendance", "Assignments", "Assessments", "Teaching Resources", "Communications", "Calendar", "Reports"],
   student: ["Dashboard", "My Classes", "Assignments", "Exams", "My Progress", "Certificates", "Learning Resources", "Messages", "Calendar"],
@@ -582,6 +576,16 @@ const basePanels: Panel[] = [
 ];
 
 const pageSpecs: PageSpec[] = [
+  {
+    path: "/parent-accounts/mobile-app-login", module: "Parent Accounts", title: "Parent Mobile App Login",
+    subtitle: "Manage guardian login credentials for the parent mobile app and web portal.",
+    active: "Parent Accounts", role: "admin", metrics: [], panels: [],
+  },
+  {
+    path: "/leave-management", module: "Leave Management", title: "Leave applications",
+    subtitle: "Apply for leave, review requests and record approval decisions.",
+    active: "Leave Management", role: "admin", metrics: [], panels: [],
+  },
   {
     path: "/dashboard",
     module: "School Management",
@@ -846,6 +850,22 @@ const pageSpecs: PageSpec[] = [
       { label: "Teacher Assigned", value: "4", detail: "0 pending assignment", tone: "green" },
       { label: "Practical Subjects", value: "2", detail: "Theory + practical", tone: "purple" },
       { label: "Electives", value: "1", detail: "Effective-dated rules", tone: "orange" },
+    ],
+    panels: [],
+  },
+  {
+    path: "/academics/syllabus",
+    module: "Classes & Sections",
+    title: "Syllabus Management",
+    subtitle: "Build class-wise curriculum topics that appear in the parent mobile app's Syllabus screen.",
+    action: "+ Add Topic",
+    active: "Classes & Sections",
+    role: "admin",
+    metrics: [
+      { label: "Classes with Syllabus", value: "-", detail: "Across active classes", tone: "blue" },
+      { label: "Published Topics", value: "-", detail: "Visible to parents", tone: "green" },
+      { label: "Chapters", value: "-", detail: "Across every subject", tone: "purple" },
+      { label: "Published Plans", value: "-", detail: "Hidden plans stay internal", tone: "orange" },
     ],
     panels: [],
   },
@@ -3772,8 +3792,14 @@ const generic = new Map<string, Partial<PageSpec>>([
 
 export function pageForPath(path: string): PageSpec {
   const normalized = aliases.get(path) ?? path;
-  const exact = pageSpecs.find((page) => page.path === normalized);
-  if (exact) return exact;
+  const workflow = hrWorkflowForPath(normalized);
+  if (normalized === "/hr-management" || normalized === "/hr-management/overview") return {
+    path: normalized, module: "HR Management", title: "HR Management", subtitle: "Staff, attendance approvals, leave and payroll in one place.",
+    active: "HR Management", role: "admin", metrics: [], panels: [],
+  };
+  const sourcePath = workflow && "sourcePath" in workflow ? workflow.sourcePath : normalized;
+  const exact = pageSpecs.find((page) => page.path === sourcePath);
+  if (exact) return workflow ? { ...exact, path: normalized, module: "HR Management", active: "HR Management", title: "sourcePath" in workflow ? workflow.label : exact.title } : exact;
   if (generic.has(normalized)) return pageForPath(generic.get(normalized)!.path!);
   return {
     ...pageSpecs[0],

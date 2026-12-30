@@ -676,7 +676,7 @@ export default function GenerateCustomFeeView({ page }: { page: PageSpec }) {
                 </span>
                 <div>
                   <h2>
-                    {job.feeHead} &middot; {job.reference}
+                    {job.feeHead || form.feeHead} &middot; {job.reference || form.reference}
                   </h2>
                   <p>
                     {job.totalRecords} record(s) &middot; {job.successCount} created &middot; {job.errorCount} with errors
@@ -749,7 +749,7 @@ export default function GenerateCustomFeeView({ page }: { page: PageSpec }) {
                 <div>
                   <h2>Issued</h2>
                   <p>
-                    {job.successCount} invoice(s) issued for {job.feeHead}. The notification was queued separately.
+                    {job.successCount} invoice(s) issued for {job.feeHead || form.feeHead}. The notification was queued separately.
                   </p>
                 </div>
               </header>

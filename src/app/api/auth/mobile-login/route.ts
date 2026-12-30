@@ -4,6 +4,7 @@ import { corsPreflight, corsResponse } from "@/lib/cors";
 import { query } from "@/lib/db";
 import { clientIpFrom, rateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { createSessionToken, type SessionUser } from "@/lib/session";
+import { POST as schoolSignIn } from "../login/route";
 
 /**
  * Sign-in for the mobile app.
@@ -24,6 +25,7 @@ type UserRow = {
   email: string;
   password_hash: string;
   role: string;
+  campus_id?: number | null;
   locked_until?: Date | null;
   failed_login_attempts?: number;
 };
@@ -41,12 +43,24 @@ export async function POST(request: Request) {
 }
 
 async function signIn(request: Request) {
-  const body = (await request.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { email?: unknown; password?: unknown; role?: unknown } | null;
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password.trim() : "";
 
   if (!email || !password) {
     return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
+  }
+
+  if (body?.role === "parent") {
+    // Reuse the web guardian login, including active/suspended status checks,
+    // staff-email precedence, rate limits and the authentication audit trail.
+    const result = await schoolSignIn(new Request(request.url, {
+      method: "POST", headers: request.headers, body: JSON.stringify({ email, password }),
+    }));
+    const data = await result.json() as { user?: SessionUser; error?: string };
+    if (!result.ok) return NextResponse.json(data, { status: result.status, headers: result.headers.get("Retry-After") ? { "Retry-After": result.headers.get("Retry-After")! } : {} });
+    if (data.user?.role !== "parent") return NextResponse.json({ error: "Choose Staff to sign in with this account." }, { status: 403 });
+    return NextResponse.json({ user: data.user, session: createSessionToken(data.user) }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
   const ip = clientIpFrom(request);
@@ -62,7 +76,7 @@ async function signIn(request: Request) {
   let user: UserRow | undefined;
   try {
     [user] = await query<UserRow>(
-      `SELECT id, name, email, password_hash, role, locked_until, failed_login_attempts
+      `SELECT id, name, email, password_hash, role, campus_id, locked_until, failed_login_attempts
          FROM users WHERE email = :email LIMIT 1`,
       { email },
     );
@@ -109,6 +123,29 @@ async function signIn(request: Request) {
     email: user.email,
     role: user.role,
   };
+
+  // Same campus binding as the web sign-in: a principal is tied to one campus,
+  // staff carry their granted campuses, the main admin stays unrestricted.
+  try {
+    if (user.campus_id) {
+      const [campus] = await query<{ name: string }>(
+        `SELECT name FROM campuses WHERE id = :id LIMIT 1`,
+        { id: Number(user.campus_id) },
+      );
+      session.campusId = Number(user.campus_id);
+      if (campus?.name) session.campusName = String(campus.name);
+    } else if (user.role === "staff") {
+      const grants = await query<{ name: string }>(
+        `SELECT c.name FROM campus_users cu JOIN campuses c ON c.id = cu.campus_id
+          WHERE cu.user_id = :id ORDER BY c.sort_order, c.name`,
+        { id: user.id },
+      );
+      const names = grants.map((row) => String(row.name)).filter(Boolean);
+      if (names.length) session.campusNames = names;
+    }
+  } catch (error) {
+    console.error("Campus binding lookup failed:", error);
+  }
 
   // The session travels in the body for the app, and in a cookie as well so
   // the very same answer can open the console.

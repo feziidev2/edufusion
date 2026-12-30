@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { corsPreflight, corsResponse } from "@/lib/cors";
 import { LOGIN_ALLOWED, readPermissions, type ChildPermissions } from "@/lib/parent-accounts";
 
 /**
@@ -21,6 +22,14 @@ import { LOGIN_ALLOWED, readPermissions, type ChildPermissions } from "@/lib/par
  *     this only shows what the guardian would see.
  */
 export async function GET(request: Request) {
+  return corsResponse(request, await readGuardianAccess(request));
+}
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request) ?? new Response(null, { status: 405 });
+}
+
+async function readGuardianAccess(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

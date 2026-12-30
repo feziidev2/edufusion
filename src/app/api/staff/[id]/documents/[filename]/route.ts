@@ -1,8 +1,7 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { campusScope } from "@/lib/campus-scope";
+import { readStoredFile } from "@/lib/campus-storage";
 import { db } from "@/lib/db";
 
 type Ctx = RouteContext<"/api/staff/[id]/documents/[filename]">;
@@ -24,17 +23,17 @@ export async function GET(request: Request, context: Ctx) {
   const reference = `/api/staff/${staffId}/documents/${filename}`;
   const scope = campusScope(request, "s.campus");
   const [rows] = await db.query(
-    `SELECT d.document_name AS name FROM staff_documents d JOIN staff s ON s.id = d.staff_id
+    `SELECT d.document_name AS name, s.campus AS campus FROM staff_documents d JOIN staff s ON s.id = d.staff_id
      WHERE d.staff_id = ? AND d.file_reference = ? ${scope.sql ? `AND ${scope.sql}` : ""}
        AND NOT EXISTS (SELECT 1 FROM recycle_bin rb WHERE rb.record_type = 'staff' AND rb.record_id = s.id AND rb.restored_at IS NULL)
      LIMIT 1`,
     [staffId, reference, ...scope.values],
   );
-  const document = (rows as { name: string }[])[0];
+  const document = (rows as { name: string; campus: string }[])[0];
   if (!document) return NextResponse.json({ error: "Document not found." }, { status: 404 });
   let content: Buffer;
   try {
-    content = await readFile(path.join(process.cwd(), "storage", "staff-documents", String(staffId), filename));
+    content = await readStoredFile(["staff-documents", String(staffId)], filename, String(document.campus || ""));
   } catch {
     return NextResponse.json({ error: "Document file is missing." }, { status: 404 });
   }

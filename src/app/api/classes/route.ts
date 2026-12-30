@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { campusFromCookie } from "@/lib/campus-scope";
 
 type ClassDetails = {
   order?: number;
@@ -42,19 +43,32 @@ const detailsOf = (value: ClassRow["managementDetails"]): ClassDetails => {
   return value;
 };
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!(await getSessionUser()))
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const selectedCampus = campusFromCookie(request);
   try {
+    // A class belongs to one campus, or to "All Campuses" (shared by every
+    // campus). With a campus selected, only that campus's classes plus the
+    // shared ones are listed, and the counters follow the same campus.
+    const campusFilter = `(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(c.management_details,'$.campus')),'') IN ('','All Campuses') OR JSON_UNQUOTE(JSON_EXTRACT(c.management_details,'$.campus')) = ?)`;
     const [rows] = await db.query(
       `SELECT c.id,c.name,c.code,c.status,c.management_details AS managementDetails,
               DATE_FORMAT(c.archived_at,'%Y-%m-%d %H:%i') AS archivedAt,
-              (SELECT COUNT(*) FROM sections sec WHERE sec.class_id=c.id AND sec.status='Active') AS sections,
+              (SELECT COUNT(*) FROM sections sec
+                LEFT JOIN section_management sm ON sm.section_id=sec.id
+                WHERE sec.class_id=c.id AND sec.status='Active'
+                  ${selectedCampus ? "AND COALESCE(sm.campus,'Main Campus') = ?" : ""}) AS sections,
               (SELECT COUNT(DISTINCT s.admission_no) FROM students s
                LEFT JOIN student_enrollments e ON e.admission_no=s.admission_no AND e.status='Active'
-               WHERE COALESCE(e.class_name,s.grade)=c.name AND s.status IN ('Active','On Leave')) AS students
-       FROM classes c ORDER BY c.id`,
+               WHERE COALESCE(e.class_name,s.grade)=c.name AND s.status IN ('Active','On Leave')
+                 ${selectedCampus ? "AND COALESCE(NULLIF(e.campus,''),s.campus,'Main Campus') = ?" : ""}) AS students
+       FROM classes c
+       ${selectedCampus ? "WHERE " + campusFilter : ""}
+       ORDER BY c.id`,
+      selectedCampus ? [selectedCampus, selectedCampus, selectedCampus] : [],
     );
+    const [campusRows] = await db.query("SELECT name FROM campuses WHERE status='Active' ORDER BY sort_order, name");
     const classes = (rows as ClassRow[]).map((row) => {
       const details = detailsOf(row.managementDetails);
       const defaults = classDefaults(row.name);
@@ -75,7 +89,11 @@ export async function GET() {
         referenced: Number(row.sections) > 0 || Number(row.students) > 0,
       };
     });
-    return NextResponse.json({ classes });
+    return NextResponse.json({
+      selectedCampus,
+      campuses: (campusRows as { name: string }[]).map((row) => row.name),
+      classes,
+    });
   } catch (error) {
     console.error("Class directory failed:", error);
     return NextResponse.json({ error: "Classes could not be loaded." }, { status: 500 });
@@ -94,9 +112,10 @@ export async function POST(request: Request) {
   if (!name || !code || !/^[A-Z0-9_-]+$/.test(code) || (id && (!Number.isInteger(id) || id < 1)))
     return NextResponse.json({ error: "Valid class name and unique code are required." }, { status: 400 });
   const status = body.status === "Inactive" ? "Inactive" : "Active";
+  const selectedCampus = campusFromCookie(request);
   const details: ClassDetails = {
     order: Math.min(999, Math.max(1, Number(body.order) || 1)),
-    campus: clean(body.campus, 100) || "All Campuses",
+    campus: selectedCampus || clean(body.campus, 100) || "All Campuses",
     level: clean(body.level, 50) || "Primary",
     group: clean(body.group, 100) || "General",
     next: clean(body.next, 60) || "Not mapped",
@@ -104,7 +123,21 @@ export async function POST(request: Request) {
     final: Boolean(body.final),
   };
   try {
+    if (selectedCampus) {
+      const [campusRow] = await db.query("SELECT name FROM campuses WHERE name=? AND status='Active' LIMIT 1", [selectedCampus]);
+      if (!(campusRow as unknown[]).length)
+        return NextResponse.json({ error: "Choose an active campus for this class." }, { status: 400 });
+    }
     if (id) {
+      const [existingRows] = await db.query("SELECT management_details AS managementDetails FROM classes WHERE id=?", [id]);
+      const existing = (existingRows as { managementDetails: ClassRow["managementDetails"] }[])[0];
+      if (!existing) return NextResponse.json({ error: "Class not found." }, { status: 404 });
+      const existingCampus = detailsOf(existing.managementDetails).campus || "All Campuses";
+      if (selectedCampus && existingCampus !== "All Campuses" && existingCampus !== selectedCampus)
+        return NextResponse.json({ error: `Switch to the ${existingCampus} campus to change this class.` }, { status: 400 });
+      // A shared class edited from one campus keeps its existing scope unless
+      // the admin explicitly moves it while inside that campus.
+      if (selectedCampus) details.campus = existingCampus === "All Campuses" ? selectedCampus : existingCampus;
       const [result] = await db.query(
         "UPDATE classes SET name=?,code=?,status=?,management_details=?,archived_at=NULL WHERE id=?",
         [name, code, status, JSON.stringify(details), id],
@@ -134,7 +167,16 @@ export async function PATCH(request: Request) {
   const id = Number(body?.id);
   if (!Number.isInteger(id) || id < 1 || !["archive", "restore"].includes(String(body?.action)))
     return NextResponse.json({ error: "Invalid class action." }, { status: 400 });
+  const selectedCampus = campusFromCookie(request);
   try {
+    if (selectedCampus) {
+      const [existingRows] = await db.query("SELECT management_details AS managementDetails FROM classes WHERE id=?", [id]);
+      const existing = (existingRows as { managementDetails: ClassRow["managementDetails"] }[])[0];
+      if (!existing) return NextResponse.json({ error: "Class not found." }, { status: 404 });
+      const existingCampus = detailsOf(existing.managementDetails).campus || "All Campuses";
+      if (existingCampus !== "All Campuses" && existingCampus !== selectedCampus)
+        return NextResponse.json({ error: `Switch to the ${existingCampus} campus to change this class.` }, { status: 400 });
+    }
     const [result] = await db.query(
       body?.action === "archive"
         ? "UPDATE classes SET status='Inactive',archived_at=NOW() WHERE id=?"

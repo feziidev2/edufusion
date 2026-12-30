@@ -5,6 +5,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { ChevronDown, Download, Pencil, Plus, Trash2, User, Users, X } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 
 type ParentChild = {
   admissionNo: string;
@@ -118,9 +126,12 @@ export default function ParentAccountsView({ page }: { page: PageSpec }) {
     setLoading(true);
     setError("");
     try {
-      const [parentRows, studentRows] = await Promise.all([api("/api/parent-accounts"), api("/api/students")]);
+      const [parentPayload, studentRows] = await Promise.all([api("/api/parent-accounts"), api("/api/students")]);
+      const parentRows = Array.isArray(parentPayload)
+        ? parentPayload
+        : (parentPayload as { accounts?: ParentAccount[] })?.accounts ?? [];
       setAccounts(parentRows as ParentAccount[]);
-      setStudents(studentRows as LinkableStudent[]);
+      setStudents(Array.isArray(studentRows) ? (studentRows as LinkableStudent[]) : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Parent accounts could not be loaded.");
     } finally {
@@ -133,10 +144,13 @@ export default function ParentAccountsView({ page }: { page: PageSpec }) {
   useEffect(() => {
     let active = true;
     Promise.all([api("/api/parent-accounts"), api("/api/students")])
-      .then(([parentRows, studentRows]) => {
+      .then(([parentPayload, studentRows]) => {
         if (!active) return;
+        const parentRows = Array.isArray(parentPayload)
+          ? parentPayload
+          : (parentPayload as { accounts?: ParentAccount[] })?.accounts ?? [];
         setAccounts(parentRows as ParentAccount[]);
-        setStudents(studentRows as LinkableStudent[]);
+        setStudents(Array.isArray(studentRows) ? (studentRows as LinkableStudent[]) : []);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -291,37 +305,54 @@ export default function ParentAccountsView({ page }: { page: PageSpec }) {
   };
 
   return (
-    <section className="promotion-page">
-      <section className="page-head">
-        <div>
-          <p className="eyebrow">{page.module}</p>
-          <h1>{page.title}</h1>
-          <p>{page.subtitle}</p>
-        </div>
-        <div className="head-actions">
-          <Link className="btn secondary" href="/students/all"><ChevronDown size={15} />Back to Students</Link>
-          <button className="btn secondary" disabled={loading || !filtered.length} onClick={exportCsv} type="button"><Download size={15} />Export CSV</button>
-          <button className="btn primary" onClick={openCreate} type="button"><Plus size={15} />Add Parent</button>
-        </div>
-      </section>
+    <section className={`${staffStyles.page} promotion-page`}>
+      <StaffHead
+        actions={<>
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} onClick={openCreate} type="button"><Plus size={15} />Add Parent</button>
+          <button
+            className={staffStyles.btn}
+            disabled={loading || !filtered.length}
+            onClick={exportCsv}
+            type="button"
+          >
+            <Download size={15} />Export CSV
+          </button>
+          <Link className={staffStyles.heroLink} href="/students/all"><ChevronDown size={15} />Back to Students</Link>
+        </>}
+        eyebrow={page.title === "Page Not Found" ? "Parent Accounts" : page.module}
+        lead={page.title === "Page Not Found" ? "Manage guardian login accounts and linked student profiles." : page.subtitle}
+        title={page.title === "Page Not Found" ? "Parent Accounts" : page.title}
+      />
 
-      <section className="metric-grid" aria-label="Parent accounts summary">
-        {page.metrics.map((metric, index) => (
-          <article className={`metric tone-${metric.tone}`} key={metric.label}>
-            <div className="metric-icon"><Users size={18} /></div>
-            <span>{metric.label}</span>
-            <strong>{index === 0 ? accounts.length : index === 1 ? activeCount : index === 2 ? linkedStudents : unlinkedCount}</strong>
-            <small>{metric.detail}</small>
-          </article>
-        ))}
-      </section>
+      <StaffChannel
+        icon={<Users size={17} />}
+        tag={`${activeCount} Active`}
+        tagOn={activeCount > 0}
+        title="Parent accounts summary"
+      >
+        {accounts.length
+          ? `${accounts.length} guardian accounts · ${linkedStudents} linked children · ${unlinkedCount} unlinked account${unlinkedCount === 1 ? "" : "s"}.`
+          : "No parent accounts yet. Use Add Parent to create the first guardian login."}
+      </StaffChannel>
 
-      <section className="promotion-workspace">
-        <article className="advanced-search promotion-controls">
-          <div className="advanced-search-head">
-            <h2><Users size={23} />Parent Accounts</h2>
-            <span className="records-total"><Users size={15} />Showing: {filtered.length}</span>
-          </div>
+      <StaffMetrics
+        metrics={[
+          { label: page.metrics[0]?.label ?? "Parent Accounts", value: accounts.length, icon: <Users size={18} /> },
+          { label: page.metrics[1]?.label ?? "Active Accounts", value: activeCount, icon: <Users size={18} /> },
+          { label: page.metrics[2]?.label ?? "Linked Students", value: linkedStudents, icon: <Users size={18} /> },
+          { label: page.metrics[3]?.label ?? "Unlinked Accounts", value: unlinkedCount, icon: <Users size={18} /> },
+        ]}
+      />
+
+      <StaffRail active={filtered.length ? 1 : 0} steps={["Search & filter", "Guardian accounts", "Link students"]} />
+
+      <div className="promotion-workspace">
+        <StaffPanel
+          controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>Showing: {filtered.length}</span>}
+          step="01"
+          subtitle="Filter guardian accounts by name, email, child, status or relationship."
+          title="Search & filter"
+        >
           {error ? <div className="form-message error">{error}</div> : null}
           {message ? <div className="form-message saved">{message}</div> : null}
           {credentials ? (
@@ -335,15 +366,14 @@ export default function ParentAccountsView({ page }: { page: PageSpec }) {
             <label><span>Status</span><select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}><option>All</option>{STATUSES.map((value) => <option key={value}>{value}</option>)}</select></label>
             <label><span>Relationship</span><select onChange={(event) => setRelationshipFilter(event.target.value)} value={relationshipFilter}><option>All</option>{RELATIONSHIPS.map((value) => <option key={value}>{value}</option>)}</select></label>
           </div>
-        </article>
+        </StaffPanel>
 
-        <article className="records-table-card">
-          <div className="promotion-table-head">
-            <div>
-              <h2>Guardian Login Accounts</h2>
-              <p>Each account signs in to the parent portal to view its own children only.</p>
-            </div>
-          </div>
+        <StaffPanel
+          controls={<span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{filtered.length} Accounts</span>}
+          step="02"
+          subtitle="Each account signs in to the parent portal to view its own children only."
+          title="Guardian Login Accounts"
+        >
           <div className="records-table parent-accounts-table">
             <div className="records-row promotion-row records-row-head">
               <span>#</span><span>Parent / Guardian</span><span>Children</span><span>Relationship</span><span>Last Login</span><span>Status</span><span>Actions</span>
@@ -378,7 +408,7 @@ export default function ParentAccountsView({ page }: { page: PageSpec }) {
               <div className="records-row promotion-row"><span>1</span><span>No parent accounts found. Use &quot;Add Parent&quot; to create the first guardian login.</span><span /><span /><span /><span /><span /></div>
             )}
           </div>
-        </article>
+        </StaffPanel>
 {formOpen ? (
           <div className="xml-modal-backdrop" onClick={closeForm}>
             <div className="xml-modal form-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label={editing === null ? "Add Parent Account" : "Edit Parent Account"}>
@@ -456,7 +486,7 @@ export default function ParentAccountsView({ page }: { page: PageSpec }) {
             </div>
           </article>
         ) : null}
-      </section>
+      </div>
     </section>
   );
 }

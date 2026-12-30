@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { RowDataPacket, ResultSetHeader } from "mysql2/promise";
 import { getSessionUser } from "@/lib/auth";
+import { getCampusAccess } from "@/lib/campus-access";
 import { roleRecords, setRoleUsers, syncCampusScope, validateRoleInput, PERMISSION_KEYS } from "@/lib/admin-roles";
 import { db } from "@/lib/db";
 
@@ -19,6 +20,9 @@ function json(data: unknown, status = 200) {
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return json({ error: "Sign in to continue." }, 401);
+  if (!(await getCampusAccess(user)).isMainAdmin) {
+    return json({ error: "Only the main administrator can view role management." }, 403);
+  }
 
   try {
     const records = await roleRecords();
@@ -55,7 +59,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return json({ error: "Sign in to continue." }, 401);
-  if (user.role !== "admin") return json({ error: "Only administrators can manage roles." }, 403);
+  if (!(await getCampusAccess(user)).isMainAdmin) return json({ error: "Only the main administrator can manage roles." }, 403);
 
   let raw: Record<string, unknown>;
   try {

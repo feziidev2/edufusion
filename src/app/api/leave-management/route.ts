@@ -15,13 +15,14 @@ export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
+    const staffOnly = new URL(request.url).searchParams.get("applicantType") === "Staff";
     const scope = campusScope(request, "campus");
     const [rows] = await db.query(
       `SELECT id,applicant_type AS applicantType,applicant_name AS applicantName,applicant_ref AS applicantRef,campus,leave_type AS leaveType,
               day_part AS dayPart,DATE_FORMAT(from_date,'%Y-%m-%d') AS fromDate,DATE_FORMAT(to_date,'%Y-%m-%d') AS toDate,reason,status,
               decision_note AS decisionNote,decided_by AS decidedBy,created_by AS createdBy,
               DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s') AS createdAt,DATE_FORMAT(decided_at,'%Y-%m-%dT%H:%i:%s') AS decidedAt
-       FROM leave_applications WHERE 1=1 ${scope.sql ? `AND ${scope.sql}` : ""}
+       FROM leave_applications WHERE 1=1 ${scope.sql ? `AND ${scope.sql}` : ""} ${staffOnly ? "AND applicant_type='Staff'" : ""}
        ORDER BY FIELD(status,'Pending','Approved','Rejected','Cancelled'), from_date DESC, id DESC LIMIT 300`,
       scope.values,
     );
@@ -49,12 +50,14 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const action = clean(body.action, 30);
+  const staffOnly = new URL(request.url).searchParams.get("applicantType") === "Staff";
   const actor = user.name ?? user.email ?? "User";
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
     if (action === "create") {
       const applicantType = clean(body.applicantType, 20), applicantName = clean(body.applicantName, 160), applicantRef = clean(body.applicantRef, 60);
+      if (staffOnly && applicantType !== "Staff") throw new Error("Choose Staff as the applicant type for this HR queue.");
       const campus = clean(body.campus, 100), leaveType = clean(body.leaveType, 20), dayPart = clean(body.dayPart, 20);
       const fromDate = clean(body.fromDate, 10), toDate = clean(body.toDate, 10), reason = clean(body.reason, 1000);
       if (!applicantTypes.includes(applicantType) || !applicantName || !campus || !leaveTypes.includes(leaveType) || !dayParts.includes(dayPart) || !reason)
@@ -81,7 +84,7 @@ export async function POST(request: Request) {
     const id = idOf(body.id);
     if (!id) throw new Error("Choose a leave application.");
     const scope = campusScope(request, "campus");
-    const [rows] = await connection.query(`SELECT id,status,created_by AS createdBy FROM leave_applications WHERE id=? ${scope.sql ? `AND ${scope.sql}` : ""} FOR UPDATE`, [id, ...scope.values]);
+    const [rows] = await connection.query(`SELECT id,status,created_by AS createdBy FROM leave_applications WHERE id=? ${scope.sql ? `AND ${scope.sql}` : ""} ${staffOnly ? "AND applicant_type='Staff'" : ""} FOR UPDATE`, [id, ...scope.values]);
     const row = (rows as { id: number; status: string; createdBy: string }[])[0];
     if (!row) throw new Error("Leave application not found.");
 

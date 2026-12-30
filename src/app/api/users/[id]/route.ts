@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { getCampusAccess } from "@/lib/campus-access";
 import { db } from "@/lib/db";
 import { normaliseModuleKeys } from "@/lib/access-modules";
 import { readUserAccess, saveUserAccess } from "@/lib/user-access-store";
-import { updateUserPassword } from "@/lib/user-account-store";
+import { updateUserPassword, updateLinkedUserEmail, UserAccountError } from "@/lib/user-account-store";
 import { MIN_PASSWORD_LENGTH } from "@/lib/user-account";
 
 /**
@@ -19,8 +20,8 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/user-account";
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
-  if (user.role !== "admin") {
-    return NextResponse.json({ error: "Only administrators can change an account." }, { status: 403 });
+  if (!(await getCampusAccess(user)).isMainAdmin) {
+    return NextResponse.json({ error: "Only the main administrator can change an account." }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -61,7 +62,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
 
     if (name) await db.query("UPDATE users SET name = ? WHERE id = ?", [name, userId]);
-    if (email) await db.query("UPDATE users SET email = ? WHERE id = ?", [email, userId]);
+    if (email) await updateLinkedUserEmail(userId, email);
     if (role) await db.query("UPDATE users SET role = ? WHERE id = ?", [role, userId]);
 
     // A new password for the account: stored hashed, never sent back.
@@ -113,6 +114,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       },
     });
   } catch (error) {
+    if (error instanceof UserAccountError) return NextResponse.json({error:error.message},{status:error.status});
     console.error("Account update failed:", error);
     return NextResponse.json({ error: "The account could not be updated." }, { status: 500 });
   }

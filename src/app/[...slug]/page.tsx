@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import EduFusionApp from "@/components/edufusion-app";
 import { getSessionUser } from "@/lib/auth";
 import { pageForPath } from "@/lib/data";
-import { sectionForPath } from "@/lib/access-menu";
+import { canAccessPath } from "@/lib/access-menu";
 import { readUserAccess } from "@/lib/user-access-store";
 
 type PageProps = {
@@ -36,8 +36,7 @@ export default async function RoutedPage({ params }: PageProps) {
   // A page of a section that was not granted sends the account back to the
   // dashboard instead of showing the screen.
   if (modules) {
-    const needed = sectionForPath(path);
-    if (needed && !modules.includes(needed)) redirect("/dashboard");
+    if (!canAccessPath(path, modules)) redirect("/dashboard");
   }
 
   return <EduFusionApp page={page} sessionRole={sessionRole} sessionUser={user ?? undefined} modules={modules} />;

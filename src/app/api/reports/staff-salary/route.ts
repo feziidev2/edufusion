@@ -1,3 +1,4 @@
+import { bulkSalaryShares } from "@/lib/payroll-allocation";
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
@@ -13,39 +14,9 @@ type PayrollLine = {
   individualPaid: string; runPaid: string; payslipNo: string | null; payslipIssuedAt: string | null; payslipIssuedBy: string | null;
 };
 
-function bulkShares(lines: PayrollLine[]) {
-  const shares = new Map<number, number>();
-  const runs = new Map<number, PayrollLine[]>();
-  for (const line of lines) {
-    if (Number(line.runPaid) <= 0) continue;
-    const run = runs.get(line.runId);
-    if (run) run.push(line);
-    else runs.set(line.runId, [line]);
-  }
-  for (const run of runs.values()) {
-    const weights = run.sort((a, b) => a.lineId - b.lineId).map((line) => ({
-      lineId: line.lineId,
-      remaining: BigInt(Math.max(0, Math.round(Number(line.net) * 100) - Math.round(Number(line.individualPaid) * 100))),
-    }));
-    const remaining = weights.reduce((sum, entry) => sum + entry.remaining, BigInt(0));
-    if (remaining === BigInt(0)) continue;
-    const received = BigInt(Math.round(Number(run[0].runPaid) * 100));
-    const payment = received > remaining ? remaining : received;
-    let cumulative = BigInt(0);
-    let allocated = BigInt(0);
-    // The cumulative split preserves the full payment to the cent across all employees in the run.
-    for (const entry of weights) {
-      cumulative += entry.remaining;
-      const next = (payment * cumulative + remaining / BigInt(2)) / remaining;
-      shares.set(entry.lineId, Number(next - allocated) / 100);
-      allocated = next;
-    }
-  }
-  return shares;
-}
 
 function salaries(lines: PayrollLine[], department?: Department) {
-  const shares = bulkShares(lines);
+  const shares = bulkSalaryShares(lines);
   return lines.filter((line) => !department ||
     Number(line.runDepartmentId) === department.id ||
     (line.runDepartmentId === null && line.department.trim().toLowerCase() === department.name.trim().toLowerCase()

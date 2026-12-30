@@ -9,18 +9,20 @@ import {
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
-  Chip,
   ClassDistribution,
-  MetricStrip,
-  Panel,
   PersonCard,
-  RosterRibbon,
   SmartPhoto,
-  StepRail,
-  StudentHero,
   ViewToggle,
   studentStyles,
 } from "./student-management-ui";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "./staff-console-ui";
 import {
   EDITABLE_FIELDS,
   FEE_PLAN_NOTE,
@@ -332,7 +334,7 @@ export default function StudentsView({ page }: { page: PageSpec }) {
       });
       setStatusOpen(false);
       setStatusReason("");
-      setMessage("Status updated â€” history preserved.");
+      setMessage("Status updated — history preserved.");
       await openProfile({ admissionNo: profile.student.admissionNo } as PresentedStudent);
       await reload();
     } catch (err) {
@@ -366,36 +368,36 @@ export default function StudentsView({ page }: { page: PageSpec }) {
           <div className="student-field-grid">
             <label><span>Admission No</span><input readOnly value={s.admissionNo} /></label>
             <label><span>Name</span><input readOnly value={s.name} /></label>
-            <label><span>Date of Birth</span><input readOnly value={s.dateOfBirth || "â€”"} /></label>
-            <label><span>Gender</span><input readOnly value={s.gender || "â€”"} /></label>
-            <label><span>Blood Group</span><input readOnly value={s.bloodGroup || "â€”"} /></label>
-            <label><span>B-Form</span><input readOnly value={s.bFormNo || "â€”"} /></label>
-            <label><span>Nationality</span><input readOnly value={s.nationality || "â€”"} /></label>
-            <label><span>Religion</span><input readOnly value={s.religion || "â€”"} /></label>
+            <label><span>Date of Birth</span><input readOnly value={s.dateOfBirth || "—"} /></label>
+            <label><span>Gender</span><input readOnly value={s.gender || "—"} /></label>
+            <label><span>Blood Group</span><input readOnly value={s.bloodGroup || "—"} /></label>
+            <label><span>B-Form</span><input readOnly value={s.bFormNo || "—"} /></label>
+            <label><span>Nationality</span><input readOnly value={s.nationality || "—"} /></label>
+            <label><span>Religion</span><input readOnly value={s.religion || "—"} /></label>
           </div>
           <h3><Lock size={16} />Enrollment (read-only here)</h3>
           <div className="student-field-grid">
-            <label><span>Campus</span><input readOnly value={s.campus || "â€”"} /></label>
-            <label><span>Class</span><input readOnly value={s.grade || "â€”"} /></label>
-            <label><span>Section</span><input readOnly value={s.section || "â€”"} /></label>
-            <label><span>Roll Number</span><input readOnly value={s.rollNumber || "â€”"} /></label>
-            <label><span>Admission Date</span><input readOnly value={s.admissionDate || "â€”"} /></label>
-            <label><span>Admission Type</span><input readOnly value={s.admissionType || "â€”"} /></label>
+            <label><span>Campus</span><input readOnly value={s.campus || "—"} /></label>
+            <label><span>Class</span><input readOnly value={s.grade || "—"} /></label>
+            <label><span>Section</span><input readOnly value={s.section || "—"} /></label>
+            <label><span>Roll Number</span><input readOnly value={s.rollNumber || "—"} /></label>
+            <label><span>Admission Date</span><input readOnly value={s.admissionDate || "—"} /></label>
+            <label><span>Admission Type</span><input readOnly value={s.admissionType || "—"} /></label>
           </div>
           <p className="form-hint"><Lock size={13} /> {LOCKED_REASON}</p>
           <h3><FileText size={16} />Health &amp; Assistance</h3>
           <div className="student-field-grid">
-            <label><span>Medical Conditions</span><textarea readOnly rows={2} value={s.medicalConditions || "â€”"} /></label>
-            <label><span>Assistance Notes</span><textarea readOnly rows={2} value={s.assistanceNotes || "â€”"} /></label>
+            <label><span>Medical Conditions</span><textarea readOnly rows={2} value={s.medicalConditions || "—"} /></label>
+            <label><span>Assistance Notes</span><textarea readOnly rows={2} value={s.assistanceNotes || "—"} /></label>
           </div>
           {profile.admission ? (
             <>
               <h3><BookOpen size={16} />Admission Record</h3>
               <div className="student-field-grid">
-                <label><span>Application No</span><input readOnly value={profile.admission.applicationNo || "â€”"} /></label>
-                <label><span>Admission Status</span><input readOnly value={profile.admission.status || "â€”"} /></label>
-                <label><span>Source</span><input readOnly value={profile.admission.admissionSource || "â€”"} /></label>
-                <label><span>Previous School</span><input readOnly value={profile.admission.previousSchool || "â€”"} /></label>
+                <label><span>Application No</span><input readOnly value={profile.admission.applicationNo || "—"} /></label>
+                <label><span>Admission Status</span><input readOnly value={profile.admission.status || "—"} /></label>
+                <label><span>Source</span><input readOnly value={profile.admission.admissionSource || "—"} /></label>
+                <label><span>Previous School</span><input readOnly value={profile.admission.previousSchool || "—"} /></label>
               </div>
               <p className="form-hint"><Lock size={13} /> {FEE_PLAN_NOTE}</p>
             </>
@@ -412,10 +414,10 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             <div className="student-field-grid">
               <label><span>Family Code</span><input readOnly value={profile.family.familyCode} /></label>
               <label><span>Family Name</span><input readOnly value={profile.family.familyName} /></label>
-              <label><span>Primary Contact</span><input readOnly value={profile.family.primaryContactName || "â€”"} /></label>
-              <label><span>Primary Mobile</span><input readOnly value={profile.family.primaryMobile || "â€”"} /></label>
-              <label><span>Address</span><input readOnly value={profile.family.address || "â€”"} /></label>
-              <label><span>City</span><input readOnly value={profile.family.city || "â€”"} /></label>
+              <label><span>Primary Contact</span><input readOnly value={profile.family.primaryContactName || "—"} /></label>
+              <label><span>Primary Mobile</span><input readOnly value={profile.family.primaryMobile || "—"} /></label>
+              <label><span>Address</span><input readOnly value={profile.family.address || "—"} /></label>
+              <label><span>City</span><input readOnly value={profile.family.city || "—"} /></label>
             </div>
           ) : (
             <p className="issued-note">No family record is linked to this student.</p>
@@ -425,8 +427,8 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             <div className="request-documents">
               {profile.guardians.map((g) => (
                 <div className="document-file" key={g.id}>
-                  <span className="document-file-name">{g.fullName}{g.isPrimary ? " â€” primary" : ""}</span>
-                  <span className="document-file-meta">{g.relationship || g.relation || "Guardian"} Â· {g.phone || "no phone"}{g.email ? ` Â· ${g.email}` : ""}</span>
+                  <span className="document-file-name">{g.fullName}{g.isPrimary ? " — primary" : ""}</span>
+                  <span className="document-file-meta">{g.relationship || g.relation || "Guardian"} · {g.phone || "no phone"}{g.email ? ` · ${g.email}` : ""}</span>
                   {g.cnic ? <span className="document-file-meta">CNIC {g.cnic}</span> : null}
                 </div>
               ))}
@@ -451,9 +453,9 @@ export default function StudentsView({ page }: { page: PageSpec }) {
                 <div className="records-row promotion-row" key={e.id}>
                   <span>{e.sessionName}</span>
                   <span>{e.className}</span>
-                  <span>{e.sectionName || "â€”"}</span>
-                  <span>{e.rollNumber || "â€”"}</span>
-                  <span>{e.campus || "â€”"}</span>
+                  <span>{e.sectionName || "—"}</span>
+                  <span>{e.rollNumber || "—"}</span>
+                  <span>{e.campus || "—"}</span>
                   <span><b className={`status-badge ${statusBadge(e.status === "Active" ? "Active" : "Transferred")}`}>{e.status}</b></span>
                   <span>{e.createdAt}</span>
                 </div>
@@ -469,8 +471,8 @@ export default function StudentsView({ page }: { page: PageSpec }) {
               <div className="request-documents">
                 {profile.transfers.map((t) => (
                   <div className="document-file" key={t.id}>
-                    <span className="document-file-name">{t.actionType} â€” {t.actionDate}</span>
-                    <span className="document-file-meta">{t.destinationSchool || "â€”"}</span>
+                    <span className="document-file-name">{t.actionType} — {t.actionDate}</span>
+                    <span className="document-file-meta">{t.destinationSchool || "—"}</span>
                     {t.reason ? <small className="muted">{t.reason}</small> : null}
                   </div>
                 ))}
@@ -489,10 +491,10 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             <div className="request-documents">
               {profile.documents.map((d) => (
                 <div className="document-file" key={d.id}>
-                  <span className="document-file-name">{d.docType} â€” {d.fileName || "no file"}</span>
+                  <span className="document-file-name">{d.docType} — {d.fileName || "no file"}</span>
                   <span className="document-file-meta">
-                    {fileSizeLabel(d.fileSize)}{d.fileType ? ` Â· ${d.fileType}` : ""} Â· {d.uploadedAt}
-                    {d.applicationNo ? ` Â· ${d.applicationNo}` : ""}
+                    {fileSizeLabel(d.fileSize)}{d.fileType ? ` · ${d.fileType}` : ""} · {d.uploadedAt}
+                    {d.applicationNo ? ` · ${d.applicationNo}` : ""}
                   </span>
                   <span className={`doc-status-badge ${d.verification.toLowerCase()}`}>{d.verification}</span>
                   {d.reviewNote ? <small className="muted">{d.reviewNote}</small> : null}
@@ -528,9 +530,9 @@ export default function StudentsView({ page }: { page: PageSpec }) {
               {profile.invoices.map((i) => (
                 <div className="records-row promotion-row" key={i.id}>
                   <span><strong>{i.invoiceNo}</strong><small>{i.sessionName}</small></span>
-                  <span>{i.className || "â€”"}</span>
-                  <span>{i.issueDate || "â€”"}</span>
-                  <span>{i.dueDate || "â€”"}</span>
+                  <span>{i.className || "—"}</span>
+                  <span>{i.issueDate || "—"}</span>
+                  <span>{i.dueDate || "—"}</span>
                   <span>{i.total.toFixed(2)}</span>
                   <span>{i.paidAmount.toFixed(2)}</span>
                   <span>{i.balance.toFixed(2)}</span>
@@ -554,9 +556,9 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             {profile.activity.map((a) => (
               <div className="timeline-entry" key={a.id}>
                 <strong>{a.event}</strong>
-                <span>{a.category} Â· {a.actor} Â· {a.createdAt}</span>
+                <span>{a.category} · {a.actor} · {a.createdAt}</span>
                 {a.oldValue || a.newValue ? (
-                  <small>{a.oldValue || "â€”"} â†’ {a.newValue || "â€”"}</small>
+                  <small>{a.oldValue || "—"} → {a.newValue || "—"}</small>
                 ) : null}
                 {a.reason ? <p>Reason: {a.reason}</p> : null}
                 {a.approvedBy ? <p>Approved by: {a.approvedBy}</p> : null}
@@ -572,50 +574,78 @@ export default function StudentsView({ page }: { page: PageSpec }) {
   };
 
   return (
-    <section className={studentStyles.page}>
-      <StudentHero
+    <section className={staffStyles.page}>
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={() => { setLoading(true); void reload(); }} type="button"><RefreshCw size={15} />{loading ? "Refreshing…" : "Refresh"}</button>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={!rows.length} onClick={exportCsv} type="button"><Download size={15} />Export CSV</button>
+          <button
+            className={`${staffStyles.btn} ${staffStyles.btnPrimary}`}
+            disabled={loading}
+            onClick={() => { setLoading(true); void reload(); }}
+            type="button"
+          >
+            <RefreshCw size={15} />{loading ? "Refreshing…" : "Refresh"}
+          </button>
+          <button
+            className={staffStyles.heroLink}
+            disabled={!rows.length}
+            onClick={exportCsv}
+            style={{ border: 0, cursor: !rows.length ? "not-allowed" : "pointer", opacity: !rows.length ? 0.55 : 1 }}
+            type="button"
+          >
+            <Download size={15} />Export CSV
+          </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={metrics.total ? `${metrics.total} students registered · ${metrics.active} currently active` : "No students registered yet"}
-          people={rows.slice(0, 7).map((row) => ({ name: row.name, photo: row.photo }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={[
-        { label: "Total Students", value: metrics.total, detail: "All records", tone: "blue", icon: <Users size={18} /> },
-        { label: "Active", value: metrics.active, detail: "Currently enrolled", tone: "green", icon: <User size={18} /> },
-        { label: "Inactive", value: metrics.inactive, detail: "Temporarily out", tone: "amber", icon: <ShieldAlert size={18} /> },
-        { label: "Left", value: metrics.left, detail: "Transferred / dropped", tone: "rose", icon: <FileText size={18} /> },
+      <StaffChannel
+        icon={<Users size={17} />}
+        tag="Live Register"
+        title="Student register overview"
+      >
+        {metrics.total
+          ? `${metrics.total} students registered · ${metrics.active} currently active · Class and section changes run through Promotion or Transfer.`
+          : "No students registered yet. Activated admissions appear automatically in this register."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Total Students", value: metrics.total, icon: <Users size={18} /> },
+        { label: "Active", value: metrics.active, icon: <User size={18} /> },
+        { label: "Inactive", value: metrics.inactive, icon: <ShieldAlert size={18} /> },
+        { label: "Left", value: metrics.left, icon: <FileText size={18} /> },
       ]} />
 
-      <StepRail active={isFiltered ? 1 : 0} steps={["Roster", "Filters", "Student profile"]} />
+      <StaffRail active={isFiltered ? 1 : profile ? 2 : 0} steps={["Roster", "Filters", "Student profile"]} />
 
       {error ? <div className="form-message error">{error}</div> : null}
       {message ? <div className="form-message saved">{message}</div> : null}
 
-      <Panel
-        aside={<Chip label="Showing" value={isFiltered ? `${rows.length} of ${metrics.total}` : metrics.total} tone="teal" />}
+      <StaffPanel
+        controls={
+          <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>
+            Showing {isFiltered ? `${rows.length} of ${metrics.total}` : metrics.total}
+          </span>
+        }
         step="01"
         subtitle="Search by admission number, name, class or guardian mobile — then narrow by class and status."
         title="Find students"
       >
         <form
-          className={studentStyles.fieldGrid}
+          className={`${studentStyles.fieldGrid} ${studentStyles.filterBar}`}
           onSubmit={(event) => { void runSearch(event); }}
         >
-          <label>
+          <label className={studentStyles.searchField}>
             <span>Search</span>
-            <input
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Admission number, name, class or guardian mobile..."
-              value={search}
-            />
+            <div className={studentStyles.inputIcon}>
+              <Search size={15} />
+              <input
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Admission number, name, class or guardian mobile..."
+                value={search}
+              />
+            </div>
           </label>
           <label>
             <span>Class</span>
@@ -632,11 +662,11 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             </select>
           </label>
           <div className={studentStyles.controls}>
-            <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} disabled={loading} type="submit">
+            <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} disabled={loading} type="submit">
               <Search size={15} />{loading ? "Searching…" : "Search"}
             </button>
             {isFiltered ? (
-              <button className={studentStyles.filterBtn} disabled={loading} onClick={() => { void resetFilters(); }} type="button">
+              <button className={staffStyles.btn} disabled={loading} onClick={() => { void resetFilters(); }} type="button">
                 Clear filters
               </button>
             ) : null}
@@ -645,12 +675,13 @@ export default function StudentsView({ page }: { page: PageSpec }) {
         <p className={studentStyles.fieldHint}>
           Leave Class and Status as &quot;All&quot; and press Search to list every student in the school.
         </p>
-      </Panel>
+      </StaffPanel>
 
-      <Panel
-        aside={<>
-          <Chip label="Total" value={metrics.total} tone="slate" />
-          <Chip label="Active" value={metrics.active} tone="green" />
+      <StaffPanel
+        controls={<>
+          <span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>
+            {metrics.active} Active
+          </span>
           <ViewToggle
             onChange={setView}
             options={[
@@ -660,7 +691,6 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             value={view}
           />
         </>}
-        flush
         step="02"
         subtitle="Showing each student's current class and enrollment session. Class and section changes go through Promotion or Transfer."
         title="All students"
@@ -675,26 +705,53 @@ export default function StudentsView({ page }: { page: PageSpec }) {
           </div>
         ) : null}
         {view === "cards" ? (
-          <div className={studentStyles.personGrid}>
-            {loading ? (
-              <p className="students-list-message" role="status">Loading students...</p>
-            ) : rows.length ? rows.map((row) => (
+          loading ? (
+            <div aria-label="Loading students" className={studentStyles.skeletonGrid} role="status">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div aria-hidden="true" className={studentStyles.skeletonCard} key={index}>
+                  <span className={`${studentStyles.skBlock} ${studentStyles.skAvatar}`} />
+                  <div className={studentStyles.skLines}>
+                    <span className={`${studentStyles.skBlock} ${studentStyles.skLine}`} />
+                    <span className={`${studentStyles.skBlock} ${studentStyles.skLine} ${studentStyles.skLineShort}`} />
+                    <span className={`${studentStyles.skBlock} ${studentStyles.skLine} ${studentStyles.skLineMid}`} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : rows.length ? (
+          <div className={`${studentStyles.personGrid} ${studentStyles.rosterGrid}`}>
+            {rows.map((row) => (
               <PersonCard
                 action={<button className={studentStyles.cardAction} onClick={() => { void openProfile(row); }} type="button"><Eye size={13} />View profile</button>}
                 code={row.admissionNo}
                 key={row.admissionNo}
                 meta={<>
-                  {row.className || "Unassigned"}{row.section ? ` · Section ${row.section}` : ""}{row.rollNumber ? ` · Roll ${row.rollNumber}` : ""}
-                  <br />{row.primaryContact || "No contact"}{row.guardianMobile ? ` · ${row.guardianMobile}` : ""}
+                  <span className={studentStyles.metaTags}>
+                    <span className={studentStyles.metaTag}>{row.className || "Unassigned"}</span>
+                    {row.section ? <span className={studentStyles.metaTagSoft}>Section {row.section}</span> : null}
+                    {row.rollNumber ? <span className={studentStyles.metaTagSoft}>Roll {row.rollNumber}</span> : null}
+                  </span>
+                  <span className={studentStyles.metaContact}>
+                    <User size={12} />
+                    {row.primaryContact || "No contact"}{row.guardianMobile ? ` · ${row.guardianMobile}` : ""}
+                  </span>
                 </>}
                 name={row.name}
                 photo={row.photo}
                 status={{ label: row.statusLabel, tone: row.statusGroup === "Active" ? "green" : row.statusGroup === "Inactive" ? "amber" : row.statusGroup === "Left" ? "rose" : "slate" }}
               />
-            )) : (
-              <p className="students-list-message">No students match these filters. Students appear here once an admission is activated.</p>
-            )}
+            ))}
           </div>
+          ) : (
+            <div className={studentStyles.emptyState}>
+              <span className={studentStyles.emptyIcon}><Users size={22} /></span>
+              <strong>No students found</strong>
+              <p>No students match these filters. Try a different search, or clear the filters to see the whole roster.</p>
+              {isFiltered ? (
+                <button className={studentStyles.filterBtn} disabled={loading} onClick={() => { void resetFilters(); }} type="button">Clear filters</button>
+              ) : null}
+            </div>
+          )
         ) : (
         <div className={studentStyles.tableScroll}>
         <div className="records-table students-list-table">
@@ -702,7 +759,17 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             <span>Photo</span><span>Admission No</span><span>Student</span><span>Current Class / Session</span><span>Primary Contact</span><span>Status</span><span>Actions</span>
           </div>
           {loading ? (
-            <p className="students-list-message" role="status">Loading students...</p>
+            Array.from({ length: 5 }).map((_, index) => (
+              <div aria-hidden="true" className="records-row promotion-row students-list-row" key={index}>
+                <span><span className={`${studentStyles.skBlock} ${studentStyles.skAvatarSm}`} /></span>
+                <span><span className={`${studentStyles.skBlock} ${studentStyles.skLine}`} /></span>
+                <span><span className={`${studentStyles.skBlock} ${studentStyles.skLine}`} /></span>
+                <span><span className={`${studentStyles.skBlock} ${studentStyles.skLine}`} /></span>
+                <span><span className={`${studentStyles.skBlock} ${studentStyles.skLine}`} /></span>
+                <span><span className={`${studentStyles.skBlock} ${studentStyles.skLine} ${studentStyles.skLineShort}`} /></span>
+                <span><span className={`${studentStyles.skBlock} ${studentStyles.skLine}`} /></span>
+              </div>
+            ))
           ) : rows.length ? (
             rows.map((row) => (
               <div className="records-row promotion-row students-list-row" key={row.admissionNo}>
@@ -723,12 +790,19 @@ export default function StudentsView({ page }: { page: PageSpec }) {
               </div>
             ))
           ) : (
-            <p className="students-list-message">No students match these filters. Students appear here once an admission is activated.</p>
+            <div className={studentStyles.emptyState}>
+              <span className={studentStyles.emptyIcon}><Users size={22} /></span>
+              <strong>No students found</strong>
+              <p>No students match these filters. Students appear here once an admission is activated.</p>
+              {isFiltered ? (
+                <button className={studentStyles.filterBtn} disabled={loading} onClick={() => { void resetFilters(); }} type="button">Clear filters</button>
+              ) : null}
+            </div>
           )}
         </div>
         </div>
         )}
-      </Panel>
+      </StaffPanel>
 
       {profile ? (
         <div className="xml-modal-backdrop" onClick={() => (saving ? null : setProfile(null))}>
@@ -737,7 +811,7 @@ export default function StudentsView({ page }: { page: PageSpec }) {
               <div>
                 <h2><User size={18} />{profile.student.name}</h2>
                 <p>
-                  {profile.student.admissionNo} Â· {profile.student.grade} {profile.student.section ? `- ${profile.student.section}` : ""} Â·{" "}
+                  {profile.student.admissionNo} · {profile.student.grade} {profile.student.section ? `- ${profile.student.section}` : ""} ·{" "}
                   <b className={`status-badge ${statusBadge(profile.student.status)}`}>{profile.student.status}</b>
                 </p>
               </div>
@@ -789,7 +863,7 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             <div className="xml-modal-head">
               <div>
                 <h2>{editMode === "identity" ? "Change Identity Details" : "Edit Profile"}</h2>
-                <p>{profile.student.name} Â· {profile.student.admissionNo}</p>
+                <p>{profile.student.name} · {profile.student.admissionNo}</p>
               </div>
               <button aria-label="Close edit" className="icon-btn" onClick={() => setEditOpen(false)} type="button"><X size={18} /></button>
             </div>
@@ -821,7 +895,7 @@ export default function StudentsView({ page }: { page: PageSpec }) {
                 </label>
               </div>
               {editMode === "update" ? (
-                <p className="form-hint"><Lock size={13} /> {LOCKED_FIELDS.grade}, {LOCKED_FIELDS.section} and {LOCKED_FIELDS.roll_number} are not editable here â€” {LOCKED_REASON}</p>
+                <p className="form-hint"><Lock size={13} /> {LOCKED_FIELDS.grade}, {LOCKED_FIELDS.section} and {LOCKED_FIELDS.roll_number} are not editable here — {LOCKED_REASON}</p>
               ) : null}
             </form>
             <div className="student-form-actions form-modal-foot">
@@ -838,7 +912,7 @@ export default function StudentsView({ page }: { page: PageSpec }) {
             <div className="xml-modal-head">
               <div>
                 <h2>{nextStatus === "Active" ? "Reactivate Student" : "Deactivate Student"}</h2>
-                <p>{profile.student.name} Â· {profile.student.admissionNo}</p>
+                <p>{profile.student.name} · {profile.student.admissionNo}</p>
               </div>
               <button aria-label="Close" className="icon-btn" onClick={() => setStatusOpen(false)} type="button"><X size={18} /></button>
             </div>

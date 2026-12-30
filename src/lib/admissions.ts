@@ -228,7 +228,7 @@ export function validateApplication(
   if (!app.className) add(3, "className", "Class is required.");
 
   if (settings.require_birth_certificate === "1" && !app.bFormNo && !options.documentException) {
-    // Required document â€” but an authorized exception can still allow it through.
+    // Required document — but an authorized exception can still allow it through.
     add(4, "bFormNo", "Birth Certificate / B-Form number is required (or record an approved document exception).");
   }
 
@@ -341,7 +341,7 @@ export async function loadApplication(id: number) {
   return { application, documents };
 }
 
-/** Sums the fee plan the way the invoice will â€” one source of truth for preview + activation. */
+/** Sums the fee plan the way the invoice will — one source of truth for preview + activation. */
 export function feeTotals(plan: FeePlan) {
   const selected = plan.items.filter((item) => item.selected);
   const subtotal = selected.reduce((sum, item) => sum + item.amount, 0) + (plan.transport.optIn ? plan.transport.fee : 0);
@@ -450,7 +450,7 @@ export function parseFeePlan(value: unknown): FeePlan | null {
 
 const sqlDate = (value: unknown): string | null => {
   if (value == null || value === "") return null;
-  // mysql2 returns DATE columns as midnight Dates â€” read local parts so the
+  // mysql2 returns DATE columns as midnight Dates — read local parts so the
   // stored calendar day survives regardless of server timezone.
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
     const month = String(value.getMonth() + 1).padStart(2, "0");
@@ -473,7 +473,7 @@ const mapRequestSource = (source: string) => {
 /**
  * Submit-for-approval mirror: every wizard application submitted for approval
  * appears in the Admission Requests queue (officer triage) exactly like a
- * public-form request. Idempotent per application â€” a resubmit updates the
+ * public-form request. Idempotent per application — a resubmit updates the
  * existing queue row instead of creating a second one, and reopens it when
  * the previous decision was terminal. Call inside the submit transaction.
  */
@@ -590,7 +590,7 @@ export function presentApplication(row: Record<string, unknown>) {
   if (present.admissionDate) present.admissionDate = dateOnly(present.admissionDate);
   if (present.dueDate) present.dueDate = dateOnly(present.dueDate);
   if (present.discountExpiry) present.discountExpiry = dateOnly(present.discountExpiry);
-  delete present.photo; // large base64 â€” served through the profile/document endpoints only
+  delete present.photo; // large base64 — served through the profile/document endpoints only
   return present;
 }
 
@@ -631,7 +631,7 @@ export function documentGate(documents: Record<string, unknown>[], settings: Rec
  * Activation: permanent Student ID + enrollment + family link + initial
  * invoice + portal invite, all in one transaction. `finalStatus` is
  * "Active", or "Approved Awaiting Payment" when the school enables
- * payment-before-activation. Idempotent â€” a retry after a payment failure
+ * payment-before-activation. Idempotent — a retry after a payment failure
  * cannot create a duplicate admission because the student row is keyed on
  * admission_no and the flag is checked first.
  */
@@ -804,7 +804,7 @@ export async function activateApplication(conn: Conn, id: number, actor: string,
     rollNumber = String((maxRoll.maxRoll ?? 0) + 1);
   }
 
-  // 3. Session enrollment â€” the row section rosters / attendance / LMS read.
+  // 3. Session enrollment — the row section rosters / attendance / LMS read.
   await conn.query(
     `INSERT INTO student_enrollments
        (admission_no, session_name, class_name, section_name, section_id, roll_number, campus, shift, status)
@@ -823,7 +823,7 @@ export async function activateApplication(conn: Conn, id: number, actor: string,
     },
   );
 
-  // 4. Family link â€” never merge adults just because they share a phone number.
+  // 4. Family link — never merge adults just because they share a phone number.
   let familyCode = app.family_code ? String(app.family_code) : null;
   const primaryGuardianName = String(app.father_name ?? "") || String(app.mother_name ?? "") || String(app.guardian_name ?? "");
   const primaryMobile = String(app.father_mobile ?? "") || String(app.mother_mobile ?? "") || String(app.guardian_mobile ?? "");
@@ -938,7 +938,7 @@ export async function activateApplication(conn: Conn, id: number, actor: string,
     }
   }
 
-  // 6. Portal invite â€” a secure activation token, never a plain password.
+  // 6. Portal invite — a secure activation token, never a plain password.
   const token = randomBytes(24).toString("hex");
   await conn.query(
     `INSERT INTO portal_invites (token, purpose, admission_no, email, status, note, expires_at)
@@ -947,7 +947,7 @@ export async function activateApplication(conn: Conn, id: number, actor: string,
       token,
       admissionNo,
       email: app.guardian_email ?? null,
-      note: `Parent portal activation for ${app.full_name}${app.portal_invite ? "" : " (portal invite toggled off â€” token kept on file)"}`,
+      note: `Parent portal activation for ${app.full_name}${app.portal_invite ? "" : " (portal invite toggled off — token kept on file)"}`,
     },
   );
 

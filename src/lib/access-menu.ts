@@ -1,48 +1,58 @@
 import { menuItems } from "@/lib/data";
 import { familyForSection } from "@/lib/access-modules";
+import { HR_ACCESS_SECTIONS } from "@/lib/hr-navigation";
 
-/**
- * The sidebar seen through the access list.
- *
- * A page belongs to the sidebar section it lives under, so a section that was
- * not ticked keeps its pages away from the account and stays out of the menu.
- */
+type AccessMenu = { label: string; href?: string; accessSection?: string; children?: AccessMenu[] };
+const cleanPath = (path: string) => path.split("?")[0].replace(/\/+$/, "") || "/";
 
-/** The sections that are never hidden: the dashboard is the way in. */
-const ALWAYS_VISIBLE = new Set(["Dashboard"]);
+function pathOwner(path: string) {
+  const matches: { href: string; section: string; hr: boolean }[] = [];
+  function collect(items: AccessMenu[], parentSection = "", hr = false) {
+    for (const item of items) {
+      const section = item.accessSection || parentSection || item.label;
+      const inHr = hr || item.label === "HR Management";
+      if (item.href && (path === item.href || path.startsWith(item.href + "/"))) matches.push({href:item.href,section,hr:inHr});
+      collect(item.children || [],section,inHr);
+    }
+  }
+  collect(menuItems);
+  return matches.sort((a,b)=>b.href.length-a.href.length)[0];
+}
 
-/**
- * The sidebar section that owns a page. `null` means the page is always open
- * (the dashboard) or that it does not belong to a section.
- */
+/** Original access keys continue to protect pages after menu regrouping. */
 export function sectionForPath(path: string): string | null {
-  const clean = path.split("?")[0].replace(/\/+$/, "") || "/";
+  const clean = cleanPath(path);
   if (clean === "/dashboard" || clean === "/login") return null;
-
-  const exact = menuItems.find((item) => {
-    if (item.href === clean) return true;
-    return (item.children ?? []).some((child) => child.href === clean);
-  });
-  const section = exact ?? menuItems.find((item) => {
-    // A screen that lives under a section (for example a report inside the
-    // reporting section) belongs to that section as well.
-    if (!item.children?.length) return false;
-    return clean.startsWith(`${item.href}/`);
-  });
-  if (!section) return null;
-  if (ALWAYS_VISIBLE.has(section.label)) return null;
-  return section.label;
+  return pathOwner(clean)?.section || null;
 }
 
-/** Keep only the sections that were granted. */
-export function filterMenuByAccess<T extends { label: string }>(items: T[], granted: string[] | null): T[] {
+export function canAccessPath(path: string, granted: string[] | null): boolean {
+  if (!granted) return true;
+  const clean = cleanPath(path);
+  if (clean === "/dashboard" || clean === "/login") return true;
+  const owner = pathOwner(clean);
+  if (!owner) return true;
+  if (owner.hr && granted.includes("HR Management")) return true;
+  if (clean === "/hr-management" || clean === "/hr-management/overview")
+    return HR_ACCESS_SECTIONS.some(section=>granted.includes(section));
+  return granted.includes(owner.section);
+}
+
+/** HR contains only the child workflows the account could already access. */
+export function filterMenuByAccess<T extends AccessMenu>(items: T[], granted: string[] | null): T[] {
   if (!granted) return items;
-  const allowed = new Set(granted);
-  return items.filter((item) => {
-    if (ALWAYS_VISIBLE.has(item.label)) return true;
-    return allowed.has(item.label);
-  });
+  function visit(item: AccessMenu, inherited = "", hr = false): AccessMenu | null {
+    const owner = item.accessSection || inherited || item.label;
+    const inHr = hr || item.label === "HR Management";
+    const fullHr = inHr && granted!.includes("HR Management");
+    if (item.children?.length) {
+      const children = item.children.map(child=>visit(child,owner,inHr)).filter((child):child is AccessMenu=>Boolean(child));
+      return children.length ? {...item,children} : null;
+    }
+    const overview = item.href === "/hr-management/overview" && HR_ACCESS_SECTIONS.some(section=>granted!.includes(section));
+    return item.label === "Dashboard" || fullHr || overview || granted!.includes(owner) ? item : null;
+  }
+  return items.map(item=>visit(item)).filter((item):item is AccessMenu=>Boolean(item)) as T[];
 }
 
-/** The family a section belongs to, for the screens that group the list. */
 export { familyForSection };

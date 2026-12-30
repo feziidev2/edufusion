@@ -9,6 +9,11 @@ export type SessionUser = {
   name: string;
   email: string;
   role: string;
+  /** Home campus of a campus principal (users.campus_id). Absent for the main admin. */
+  campusId?: number | null;
+  campusName?: string;
+  /** Campuses granted to a staff account via campus_users. Absent when unrestricted. */
+  campusNames?: string[];
 };
 
 type SessionPayload = SessionUser & { exp: number };
@@ -40,10 +45,18 @@ export function verifySessionToken(token: string | undefined | null): SessionUse
 
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as SessionPayload;
-    const { id, name, email, role, exp } = payload;
+    const { id, name, email, role, campusId, campusName, campusNames, exp } = payload;
     if (typeof exp !== "number" || exp < Date.now()) return null;
     if (typeof id !== "number" || !name || !email || !role) return null;
-    return { id, name, email, role };
+    const user: SessionUser = { id, name, email, role };
+    if (typeof campusId === "number" && campusId > 0) {
+      user.campusId = campusId;
+      if (typeof campusName === "string" && campusName) user.campusName = campusName;
+    }
+    if (Array.isArray(campusNames) && campusNames.length) {
+      user.campusNames = campusNames.filter((value): value is string => typeof value === "string" && value.length > 0);
+    }
+    return user;
   } catch {
     return null;
   }

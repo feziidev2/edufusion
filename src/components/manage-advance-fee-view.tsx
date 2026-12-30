@@ -590,13 +590,13 @@ export default function ManageAdvanceFeeView({ page }: { page: PageSpec }) {
                           ) : (
                             <span>
                               {money(advance.unapplied)}
-                              {advance.refunded > 0 ? <small>{` Â· ${money(advance.refunded)} refunded`}</small> : null}
+                              {advance.refunded > 0 ? <small>{` · ${money(advance.refunded)} refunded`}</small> : null}
                             </span>
                           )}
                         </td>
                         <td>
                           {advance.method}
-                          {advance.bankAccount ? <small>{` Â· ${advance.bankAccount}`}</small> : null}
+                          {advance.bankAccount ? <small>{` · ${advance.bankAccount}`}</small> : null}
                         </td>
                         <td>
                           <span className={`afc-chip ${STATUS_CHIP[advance.status] ?? "afc-chip-grey"}`}>{advance.status}</span>
@@ -721,7 +721,7 @@ export default function ManageAdvanceFeeView({ page }: { page: PageSpec }) {
                         <td><b>{invoice.invoiceNo}</b></td>
                         <td>
                           {invoice.studentName}
-                          <small>{` Â· ${invoice.className}`}</small>
+                          <small>{` · ${invoice.className}`}</small>
                         </td>
                         <td>{invoice.dueDate}</td>
                         <td>{invoice.status}</td>
@@ -864,11 +864,11 @@ export default function ManageAdvanceFeeView({ page }: { page: PageSpec }) {
                           </td>
                           <td>
                             {advance.refundRequestedAt || "-"}
-                            <small>{` Â· ${advance.refundRequestedBy}`}</small>
+                            <small>{` · ${advance.refundRequestedBy}`}</small>
                           </td>
                           <td>
                             <b>{money(advance.refundAmount)}</b>
-                            <small>{` ${advance.refundMethod}${advance.refundChannel ? ` Â· ${advance.refundChannel}` : ""}`}</small>
+                            <small>{` ${advance.refundMethod}${advance.refundChannel ? ` · ${advance.refundChannel}` : ""}`}</small>
                           </td>
                           <td>{advance.refundReason}</td>
                           <td>
@@ -883,7 +883,7 @@ export default function ManageAdvanceFeeView({ page }: { page: PageSpec }) {
                                 <button className="btn secondary" onClick={() => decideRefund(advance, false)} type="button">Reject</button>
                               </div>
                             ) : (
-                              <small>{advance.refundDecidedAt ? `${advance.refundDecidedAt} Â· ${advance.refundDecidedBy}` : "-"}</small>
+                              <small>{advance.refundDecidedAt ? `${advance.refundDecidedAt} · ${advance.refundDecidedBy}` : "-"}</small>
                             )}
                           </td>
                         </tr>

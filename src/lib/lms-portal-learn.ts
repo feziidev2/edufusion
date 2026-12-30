@@ -46,6 +46,9 @@ export type PortalQuiz = {
   scorePublished: boolean;
   score: number | null;
   passed: boolean | null;
+  attemptState: "not-started" | "in-progress" | "submitted" | "released";
+  canResume: boolean;
+  canStart: boolean;
 };
 
 /**
@@ -96,6 +99,9 @@ export async function portalQuizzes(student: PortalStudent): Promise<PortalQuiz[
       scorePublished: released,
       score: points,
       passed: points === null ? null : maximum ? points * 100 >= quiz.passPercent * maximum : null,
+      attemptState: !latest ? "not-started" : released ? "released" : latest.submitted !== null || latest.due <= Date.now() ? "submitted" : "in-progress",
+      canResume: !!latest && latest.submitted === null && latest.due > Date.now(),
+      canStart: Date.now() >= quiz.opens && Date.now() < quiz.closes && used < quiz.attemptLimit && (!latest || latest.submitted !== null),
     });
   }
   return mine;
@@ -123,7 +129,10 @@ export async function portalQuizToken(
 
   const token = randomBytes(32).toString("hex");
   const now = Date.now();
-  const expiresAt = Math.min(now + 12 * 60 * 60 * 1000, quiz.closes + 30 * 60 * 1000);
+  // An authenticated student may reopen their own submitted result after the
+  // quiz closes. Starting/submitting still follows the quiz window in the
+  // attempt handler; this ticket only lasts for one portal session.
+  const expiresAt = now + 12 * 60 * 60 * 1000;
 
   await db.query(
     `INSERT INTO school_quiz_access (quiz_id, student_id, token_hash, expires_at)
@@ -191,7 +200,7 @@ export async function portalRecordings(student: PortalStudent, courseId?: number
 /** The recording file, for a student of the course the class belongs to. */
 export async function studentMaySeeRecording(studentId: number, recordingId: number): Promise<Row | null> {
   const rows = await query<Row>(
-    `SELECT r.id, r.file_name, r.stored_name, r.mime, r.size_bytes
+    `SELECT r.id, r.file_name, r.stored_name, r.mime, r.size_bytes, c.campus AS campus
        FROM live_class_recordings r
        JOIN live_classes c ON c.id = r.class_id
       WHERE r.id = ?

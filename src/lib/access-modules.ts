@@ -60,7 +60,13 @@ export const ACCESS_FAMILIES: AccessFamily[] = [
     key: "academics",
     label: "Academics",
     hint: "Classes, sections, subjects, timetable, calendar and ID card printing.",
-    menuLabels: ["Classes & Sections", "Manage Subjects", "Timetable Management", "Academic/Holiday Calendar", "ID Card Printing"],
+    menuLabels: ["Classes & Sections", "Manage Subjects", "Syllabus", "Timetable Management", "Academic/Holiday Calendar", "ID Card Printing"],
+  },
+  {
+    key: "hr",
+    label: "HR Management",
+    hint: "Staff, recruitment, attendance approval, staff leave, payroll review, salary changes and staff documents.",
+    menuLabels: ["HR Management"],
   },
   {
     key: "attendance",

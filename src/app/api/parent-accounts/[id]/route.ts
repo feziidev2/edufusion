@@ -178,6 +178,7 @@ export async function PATCH(request: Request, context: RouteContext<"/api/parent
         [parentId],
       );
       if (!(rows as unknown[]).length) throw new ParentRequestError("Guardian account not found.", 404);
+
       const current = (rows as Record<string, unknown>[])[0];
 
       switch (action) {
@@ -461,10 +462,13 @@ export async function POST(request: Request, context: RouteContext<"/api/parent-
       await connection.beginTransaction();
       const [rows] = await connection.query(`SELECT id, email, status FROM parent_accounts WHERE id = ? FOR UPDATE`, [parentId]);
       if (!(rows as unknown[]).length) throw new ParentRequestError("Guardian account not found.", 404);
+      const guardian=(rows as {email:string;status:string}[])[0];
+      const [staffLogin]=await connection.query("SELECT id FROM users WHERE email=? LIMIT 1",[guardian.email]);
+      if((staffLogin as unknown[]).length) throw new ParentRequestError("This email is used by a staff login. Update the guardian email in Manage Accounts first.",409);
 
       await connection.query(
         `UPDATE parent_accounts
-            SET password_hash = ?, status = IF(status IN ('Pending', 'Verified', 'Inactive', 'Suspended'), 'Active', status)
+            SET password_hash = ?, status = IF(status IN ('Pending', 'Verified'), 'Active', status)
           WHERE id = ?`,
         [hashSync(password, 10), parentId],
       );
@@ -477,7 +481,7 @@ export async function POST(request: Request, context: RouteContext<"/api/parent-
         "Password issued by staff (recovery). Guardian should change it after signing in.",
       );
       await connection.commit();
-      return NextResponse.json({ ok: true, status: "Active" });
+      return NextResponse.json({ ok: true, status: ["Pending","Verified"].includes(guardian.status) ? "Active" : guardian.status });
     } catch (error) {
       await connection.rollback();
       throw error;

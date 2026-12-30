@@ -139,7 +139,12 @@ globalThis.__liveIo = io;
 io.on("connection", (socket) => {
   socket.data.code = null;
   socket.data.participant = null;
-  socket.data.user = sessionFromCookies(socket.handshake.headers.cookie);
+  // The web room carries the session cookie; the teacher app carries the
+  // same signed session in the socket auth (or the X-Ef-Session header),
+  // because a phone keeps no cookies. Same token, same verification.
+  socket.data.user =
+    sessionFromCookies(socket.handshake.headers.cookie) ||
+    verifySession(String(socket.handshake.auth?.session || socket.handshake.headers["x-ef-session"] || ""));
 
   socket.on("live:join", async (payload, ack) => {
     const code = String(payload?.code || "").trim().toUpperCase();

@@ -21,14 +21,16 @@ import {
 } from "lucide-react";
 import type { PageSpec } from "@/lib/data";
 import {
-  Chip,
-  MetricStrip,
-  Panel,
-  RosterRibbon,
-  StepRail,
-  StudentHero,
   studentStyles,
 } from "@/components/student-management-ui";
+import {
+  StaffChannel,
+  StaffHead,
+  StaffMetrics,
+  StaffPanel,
+  StaffRail,
+  staffStyles,
+} from "@/components/staff-console-ui";
 import {
   PERMISSION_MODULES,
   RELATIONSHIPS,
@@ -437,30 +439,44 @@ export default function ManageAccountsView({ page }: { page: PageSpec }) {
   const canAdvance = form.fullName.trim() && RELATIONSHIPS.includes(form.relationship) && form.phone.trim() && /\S+@\S+\.\S+/.test(form.email.trim()) && (!linkToFamily || familyId);
 
   return (
-    <section className={`${studentStyles.page} ma-page`}>
-      <StudentHero
+    <section className={`${staffStyles.page} ma-page`}>
+      <StaffHead
         actions={<>
-          <button className={studentStyles.heroBtn} disabled={loading} onClick={() => void load()} type="button"><RefreshCw size={15} />Refresh</button>
-          <button className={studentStyles.heroBtn} disabled={!visible.length} onClick={exportCsv} type="button"><Download size={15} />Export CSV</button>
-          <button className={`${studentStyles.heroBtn} ${studentStyles.heroBtnAccent}`} onClick={() => openWizard()} type="button"><UserPlus size={15} />New Guardian</button>
+          <button className={`${staffStyles.btn} ${staffStyles.btnPrimary}`} onClick={() => openWizard()} type="button"><UserPlus size={15} />New Guardian</button>
+          <button className={staffStyles.btn} disabled={loading} onClick={() => void load()} type="button"><RefreshCw size={15} />Refresh</button>
+          <button
+            className={staffStyles.heroLink}
+            disabled={!visible.length}
+            onClick={exportCsv}
+            style={{ border: 0, cursor: !visible.length ? "not-allowed" : "pointer", opacity: !visible.length ? 0.55 : 1 }}
+            type="button"
+          >
+            <Download size={15} />Export CSV
+          </button>
         </>}
         eyebrow={page.module}
-        footer={<RosterRibbon
-          caption={accounts.length ? `${accounts.length} guardian accounts across ${families.length} families` : "No guardian accounts yet"}
-          people={accounts.slice(0, 7).map((account) => ({ name: account.fullName }))}
-        />}
         lead={page.subtitle}
         title={page.title}
       />
 
-      <MetricStrip metrics={[
-        { label: "Guardian Accounts", value: accounts.length, detail: `Across ${families.length} families`, tone: "blue", icon: <Users size={18} /> },
-        { label: "Active Logins", value: metrics.active, detail: "Can sign in to the portal", tone: "green", icon: <KeyRound size={18} /> },
-        { label: "Children Linked", value: metrics.linked, detail: "Guardian-to-child links", tone: "violet", icon: <Link2 size={18} /> },
-        { label: "Awaiting Invite", value: metrics.awaiting, detail: `${metrics.unlinked} with no children`, tone: "amber", icon: <BadgeCheck size={18} /> },
+      <StaffChannel
+        icon={<Users size={17} />}
+        tag={`${families.length} Families`}
+        title="Parent portal access overview"
+      >
+        {accounts.length
+          ? `${accounts.length} guardian accounts across ${families.length} families · ${metrics.active} active logins · ${metrics.linked} linked children.`
+          : "No guardian accounts created yet. Search first so existing families are reused."}
+      </StaffChannel>
+
+      <StaffMetrics metrics={[
+        { label: "Guardian Accounts", value: accounts.length, icon: <Users size={18} /> },
+        { label: "Active Logins", value: metrics.active, icon: <KeyRound size={18} /> },
+        { label: "Children Linked", value: metrics.linked, icon: <Link2 size={18} /> },
+        { label: "Awaiting Invite", value: metrics.awaiting, icon: <BadgeCheck size={18} /> },
       ]} />
 
-      <StepRail active={visible.length ? 1 : 0} steps={["Find family", "Accounts", "Manage access"]} />
+      <StaffRail active={visible.length ? 1 : 0} steps={["Find family", "Accounts", "Manage access"]} />
 
       {error ? <div className="form-message error">{error}</div> : null}
       {message ? <div className="form-message saved">{message}</div> : null}
@@ -471,8 +487,8 @@ export default function ManageAccountsView({ page }: { page: PageSpec }) {
         </div>
       ) : null}
 
-      <Panel
-        aside={<Chip label="Families" value={`${visible.length} / ${families.length}`} tone="teal" />}
+      <StaffPanel
+        controls={<span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{visible.length} / {families.length} Families</span>}
         step="01"
         subtitle="Search before creating an account so an existing family is found first. Each guardian has their own login and child access."
         title="Find an existing family"
@@ -485,14 +501,13 @@ export default function ManageAccountsView({ page }: { page: PageSpec }) {
           <div className="ma-search-tip"><Users size={18} /><span>Search by family ID, guardian name, mobile, email or a linked child name.</span></div>
         </div>
         <div className="ma-status-filters" aria-label="Filter by account status or identity verification">{["All", "Active", "Pending", "Verified", "Suspended", "Inactive"].map((status) => <button aria-pressed={statusFilter === status} className={statusFilter === status ? "active" : ""} key={status} onClick={() => setStatusFilter(status)} title={status === "Verified" ? "Identity verified, including active accounts" : undefined} type="button">{status}</button>)}</div>
-      </Panel>
+      </StaffPanel>
 
-      <Panel
-        aside={<>
-          <Chip label="Families" value={visible.length} tone="slate" />
-          <Chip label="Guardians" value={accounts.length} tone="teal" />
+      <StaffPanel
+        controls={<>
+          <span className={staffStyles.channelTag} style={{ marginLeft: 0 }}>{visible.length} Families</span>
+          <span className={`${staffStyles.channelTag} ${staffStyles.channelTagOn}`} style={{ marginLeft: 0 }}>{accounts.length} Guardians</span>
         </>}
-        flush
         step="02"
         subtitle="Grouped by family. Open an account to manage access and invitations."
         title="Guardian accounts"
@@ -509,7 +524,7 @@ export default function ManageAccountsView({ page }: { page: PageSpec }) {
           </section>)}
           {!visible.length ? <div className="ma-empty-state"><Search size={25} /><strong>{loading ? "Loading accounts..." : "No guardians found"}</strong><span>Try another name, family ID, or status.</span><button className="btn secondary" onClick={() => { setSearch(""); setStatusFilter("All"); }} type="button">Clear filters</button></div> : null}
         </div>
-      </Panel>
+      </StaffPanel>
 
       {/* ------------------------------------------------------- detail */}
       {detail ? (
